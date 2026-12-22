@@ -31,10 +31,12 @@ const links = [["/features/", "Features"],["/install/", "Install"],["/docs/confi
     <header class="site">
       <div class="wrap">
         <a class="brand" href="/" aria-label="Nutmeg home"><img class="logo-img" src="/logo.png" alt="Nutmeg" width="798" height="186" /></a>
+        <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle menu" />
+        <label for="nav-toggle" class="burger" aria-hidden="true"><span></span><span></span><span></span></label>
         <nav class="main">
           {links.map(([href, label]) => <a href={href} aria-current={path === href ? "page" : undefined}>{label}</a>)}
           <a href={REPO}>GitHub</a>
-          <a class="support-link" href={SUPPORT} target="_blank" rel="noopener">♥ Support the project</a>
+          <a class="support-link" href={SUPPORT} target="_blank" rel="noopener"><span class="heart" aria-hidden="true">♥</span> Support the project</a>
         </nav>
       </div>
     </header>
