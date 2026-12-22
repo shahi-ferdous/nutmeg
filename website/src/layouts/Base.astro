@@ -1,6 +1,6 @@
 ---
 import "../styles/global.css";
-import { REPO, SITE } from "../config";
+import { REPO, SITE, SUPPORT } from "../config";
 interface Props { title: string; description?: string; wide?: boolean }
 const { title, description = "Nutmeg is a free, open-source project and task manager you host on your own server.", wide } = Astro.props;
 const path = Astro.url.pathname;
@@ -28,6 +28,7 @@ const links = [["/features/", "Features"],["/install/", "Install"],["/docs/confi
         <nav class="main">
           {links.map(([href, label]) => <a href={href} aria-current={path === href ? "page" : undefined}>{label}</a>)}
           <a href={REPO}>GitHub</a>
+          <a class="support-link" href={SUPPORT} target="_blank" rel="noopener">♥ Support the project</a>
         </nav>
       </div>
     </header>
@@ -37,7 +38,7 @@ const links = [["/features/", "Features"],["/install/", "Install"],["/docs/confi
     <footer class="site">
       <div class="wrap">
         <span>Nutmeg is open source under the MIT license.</span>
-        <span><a href={REPO}>Source</a> · <a href={`${REPO}/issues`}>Issues</a> · <a href="/security/">Security</a></span>
+        <span><a href={REPO}>Source</a> · <a href={`${REPO}/issues`}>Issues</a> · <a href="/security/">Security</a> · <a href={SUPPORT} target="_blank" rel="noopener">Support the project</a></span>
       </div>
     </footer>
   </body>

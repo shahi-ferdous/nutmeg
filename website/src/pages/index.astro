@@ -1,6 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
-import { RELEASES, VERSION } from "../config";
+import { RELEASES, SUPPORT, VERSION } from "../config";
 const features = [
   ["Board & list views", "Drag tasks across per-project status columns or work through a dense list. Assign, reorder and set deadlines in a click."],
   ["Rich task descriptions", "A full rich-text editor with pasted images, task types and dependency links between tasks."],
@@ -26,6 +26,7 @@ const faq = [
     <div class="cta">
       <a class="btn" href="/download/">Download v{VERSION}</a>
       <a class="btn ghost" href="/install/">Installation guide</a>
+      <a class="btn support" href={SUPPORT} target="_blank" rel="noopener">♥ Support the project</a>
     </div>
     <p class="badges">MIT licensed · Docker install in minutes · No telemetry</p>
   </section>
@@ -43,6 +44,14 @@ const faq = [
     <p class="sub">Everything a small team needs, nothing it doesn't.</p>
     <div class="grid">
       {features.map(([t, d]) => <div class="card"><h3>{t}</h3><p>{d}</p></div>)}
+    </div>
+  </section>
+
+  <section class="block wrap narrow">
+    <div class="card support-card">
+      <h2>Support the project</h2>
+      <p class="sub">Nutmeg is free and open source, built and maintained in spare time. If it saves you time or money, a coffee helps keep development going. It's entirely optional.</p>
+      <a class="btn support" href={SUPPORT} target="_blank" rel="noopener">♥ Buy me a coffee</a>
     </div>
   </section>
 

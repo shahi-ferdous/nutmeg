@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   CalendarClockIcon,
   FolderIcon,
+  HeartIcon,
   PlusIcon,
   SettingsIcon,
 } from "lucide-react";
@@ -23,6 +24,8 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+
+const SUPPORT_URL = "https://ferdoused.gumroad.com/coffee";
 
 type WorkspaceOption = { id: string; name: string; slug: string };
 type ProjectOption = { id: string; name: string };
@@ -113,8 +116,8 @@ export function AppSidebar({
         </SidebarContent>
 
         <SidebarFooter>
-          {isAdmin ? (
-            <SidebarMenu>
+          <SidebarMenu>
+            {isAdmin ? (
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
@@ -129,8 +132,16 @@ export function AppSidebar({
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            </SidebarMenu>
-          ) : null}
+            ) : null}
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild tooltip="Support the project">
+                <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
+                  <HeartIcon className="text-rose-500" />
+                  <span>Support</span>
+                </a>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
           <UserMenu
             user={user}
             settingsHref={

@@ -42,3 +42,8 @@ summary{cursor:pointer;font-weight:600}
 footer.site{border-top:1px solid var(--line);padding:28px 0;color:var(--muted);font-size:14px}
 footer.site .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 footer.site a{color:var(--muted)}
+.btn.support{background:transparent;color:var(--fg);border-color:var(--line)}
+.btn.support:hover{border-color:var(--accent)}
+nav.main a.support-link{color:var(--accent);font-weight:600}
+.support-card{text-align:center;padding:28px;margin:24px 0}
+.support-card h2,.support-card h3{margin-top:0}
