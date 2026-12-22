@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1
+
+- New Nutmeg logo and favicon throughout the app.
+- Poppins headings with Geist body text.
+- "Support" link in the dashboard sidebar.
+- Sign-in page no longer mentions a fixed 2 GB quota.
+- Fixed `pnpm typecheck` on a clean checkout.
+
 ## 0.1.0
 
 First public, self-hostable release.
