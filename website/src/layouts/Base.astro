@@ -1,4 +1,7 @@
 ---
+import "@fontsource/poppins/600.css";
+import "@fontsource/poppins/700.css";
+import "@fontsource-variable/geist";
 import "../styles/global.css";
 import { REPO, SITE, SUPPORT } from "../config";
 interface Props { title: string; description?: string; wide?: boolean }
@@ -15,16 +18,19 @@ const links = [["/features/", "Features"],["/install/", "Install"],["/docs/confi
     <title>{full}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={new URL(path, SITE).href} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:title" content={full} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content={new URL("/icon-512.png", SITE).href} />
     <meta name="theme-color" content="#8a4b24" />
   </head>
   <body>
     <header class="site">
       <div class="wrap">
-        <a class="brand" href="/"><span class="logo">N</span>Nutmeg</a>
+        <a class="brand" href="/" aria-label="Nutmeg home"><img class="logo-img" src="/logo.png" alt="Nutmeg" width="798" height="186" /></a>
         <nav class="main">
           {links.map(([href, label]) => <a href={href} aria-current={path === href ? "page" : undefined}>{label}</a>)}
           <a href={REPO}>GitHub</a>
@@ -37,7 +43,7 @@ const links = [["/features/", "Features"],["/install/", "Install"],["/docs/confi
     </main>
     <footer class="site">
       <div class="wrap">
-        <span>Nutmeg is open source under the MIT license.</span>
+        <span class="foot-brand"><img class="logo-img" src="/logo.png" alt="Nutmeg" width="798" height="186" /> Open source under the MIT license.</span>
         <span><a href={REPO}>Source</a> · <a href={`${REPO}/issues`}>Issues</a> · <a href="/security/">Security</a> · <a href={SUPPORT} target="_blank" rel="noopener">Support the project</a></span>
       </div>
     </footer>

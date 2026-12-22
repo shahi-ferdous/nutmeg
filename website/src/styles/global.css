@@ -2,14 +2,20 @@
 @media (prefers-color-scheme:dark){:root{--bg:#17110d;--fg:#f4e9df;--muted:#b9a797;--card:#211812;--line:#3a2b20;--accent:#d98a52;--accent-fg:#1b1008;--code:#0f0a07;--code-fg:#f6e9dc}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 "Geist Variable",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,.btn,summary{font-family:Poppins,"Geist Variable",system-ui,sans-serif}
+h1,h2{font-weight:700}
+h3,summary{font-weight:600}
 a{color:var(--accent)}
 .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
 .narrow{max-width:760px}
 header.site{border-bottom:1px solid var(--line)}
 header.site .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--fg);text-decoration:none}
-.logo{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--accent);color:var(--accent-fg);font-weight:700}
+.brand{display:flex;align-items:center;text-decoration:none}
+.logo-img{height:34px;width:auto;display:block}
+.foot-brand{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap}
+.foot-brand .logo-img{height:24px}
+@media (prefers-color-scheme:dark){.logo-img{background:#fff7ed;border-radius:8px;padding:4px 10px}.foot-brand .logo-img{padding:3px 8px}}
 nav.main{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
 nav.main a{color:var(--muted);text-decoration:none;font-size:15px}
 nav.main a:hover,nav.main a[aria-current]{color:var(--fg)}
@@ -47,3 +53,10 @@ footer.site a{color:var(--muted)}
 nav.main a.support-link{color:var(--accent);font-weight:600}
 .support-card{text-align:center;padding:28px;margin:24px 0}
 .support-card h2,.support-card h3{margin-top:0}
+
+@keyframes pulse-ring{0%{box-shadow:0 0 0 0 rgba(217,138,82,.45)}70%{box-shadow:0 0 0 10px rgba(217,138,82,0)}100%{box-shadow:0 0 0 0 rgba(217,138,82,0)}}
+@keyframes pulse-soft{0%,100%{opacity:1}50%{opacity:.72}}
+.btn.support{animation:pulse-ring 2.8s ease-out infinite}
+nav.main a.support-link{animation:pulse-soft 2.8s ease-in-out infinite}
+.btn.support:hover,nav.main a.support-link:hover{animation:none}
+@media (prefers-reduced-motion:reduce){.btn.support,nav.main a.support-link{animation:none}}
