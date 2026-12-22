@@ -1,17 +1,18 @@
 ---
 import Base from "../layouts/Base.astro";
-import { RELEASES, SUPPORT, VERSION } from "../config";
+import { SUPPORT, VERSION } from "../config";
+import { Kanban, FilePenLine, Users, ShieldCheck, HardDrive, ServerCog, KeyRound, SlidersHorizontal, EyeOff } from "@lucide/astro";
 const features = [
-  ["Board & list views", "Drag tasks across per-project status columns or work through a dense list. Assign, reorder and set deadlines in a click."],
-  ["Rich task descriptions", "A full rich-text editor with pasted images, task types and dependency links between tasks."],
-  ["Workspaces & roles", "Multiple workspaces, admin and member roles, and shareable invite links with expiry and usage caps."],
-  ["Isolated by the database", "Postgres row-level security keeps every workspace's data separate, even if application code slips."],
-  ["Bring your own storage", "Attachments go straight to any S3-compatible bucket: Cloudflare R2, AWS S3, MinIO, Backblaze. Optional."],
-  ["Operator panel", "A locked-down /admin with TOTP, IP allowlist and an append-only audit log to monitor and suspend workspaces."],
-  ["Sign in your way", "Email and password, plus optional Google and GitHub OAuth. Two-factor ready."],
-  ["Yours to configure", "Set per-workspace storage quota and member caps from environment variables. No plans, no paywalls."],
-  ["Private by design", "No telemetry, no tracking, no phone-home. Nightly Postgres backups are built in."],
-];
+  [Kanban, "Board & list views", "Drag tasks across per-project status columns or work through a dense list. Assign, reorder and set deadlines in a click."],
+  [FilePenLine, "Rich task descriptions", "A full rich-text editor with pasted images, task types and dependency links between tasks."],
+  [Users, "Workspaces & roles", "Multiple workspaces, admin and member roles, and shareable invite links with expiry and usage caps."],
+  [ShieldCheck, "Isolated by the database", "Postgres row-level security keeps every workspace's data separate, even if application code slips."],
+  [HardDrive, "Bring your own storage", "Attachments go straight to any S3-compatible bucket: Cloudflare R2, AWS S3, MinIO, Backblaze. Optional."],
+  [ServerCog, "Operator panel", "A locked-down /admin with TOTP, IP allowlist and an append-only audit log to monitor and suspend workspaces."],
+  [KeyRound, "Sign in your way", "Email and password, plus optional Google and GitHub OAuth. Two-factor ready."],
+  [SlidersHorizontal, "Yours to configure", "Set per-workspace storage quota and member caps from environment variables. No plans, no paywalls."],
+  [EyeOff, "Private by design", "No telemetry, no tracking, no phone-home. Nightly Postgres backups are built in."],
+] as const;
 const faq = [
   ["What do I need to run it?", "A Linux server with Docker and about 1 GB of RAM. A domain name is recommended for automatic HTTPS but not required."],
   ["Do I need Cloudflare R2?", "No. File attachments are optional and work with any S3-compatible storage. Without it, everything else still works."],
@@ -21,34 +22,57 @@ const faq = [
 ---
 <Base title="Nutmeg" description="Nutmeg is a free, open-source project and task manager. Download it and host it on your own server.">
   <section class="hero wrap">
-    <h1>Project management you host yourself</h1>
+    <h1><span>Project management</span> <span>you host yourself</span></h1>
     <p class="lead">Nutmeg is a free, open-source task manager with boards, lists and workspaces. Download it, run it on your server, keep your data.</p>
     <div class="cta">
       <a class="btn" href="/download/">Download v{VERSION}</a>
-      <a class="btn ghost" href="/install/">Installation guide</a>
       <a class="btn support" href={SUPPORT} target="_blank" rel="noopener"><span class="heart" aria-hidden="true">♥</span> Support the project</a>
     </div>
+    <p class="hero-guide"><a href="/install/">Read the installation guide →</a></p>
     <p class="badges">MIT licensed · Docker install in minutes · No telemetry</p>
   </section>
 
   <section class="block wrap narrow">
     <h2>Install in a minute</h2>
-    <p class="sub">On a server with Docker, after downloading the release from <a href={RELEASES}>GitHub</a>:</p>
+    <p class="sub">On a server with Docker, after downloading the release from <a href="/download/">the download page</a>:</p>
 <pre><code>tar -xzf nutmeg-*.tar.gz && cd nutmeg-*
 ./scripts/setup.sh</code></pre>
     <p class="sub">The script generates your secrets, starts the database, app and HTTPS proxy, and prints your URL. <a href="/install/">Read the full guide →</a></p>
   </section>
 
+  <section class="block wrap narrow">
+    <figure class="maker reveal">
+      <svg class="quote-mark" viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M10 28c0-8 4-14 12-17l1.6 3.2C19 16 17 19 17 22h5v14H10V28zm18 0c0-8 4-14 12-17l1.6 3.2C37 16 35 19 35 22h5v14H28V28z"/></svg>
+      <figcaption class="maker-label">A note from the makers</figcaption>
+      <blockquote>
+        <p>We know the pain of paying for simple things that arrive buried under tonnes of features you never asked for and will never use. A small team just needs to see what's being done, who's doing it, and what's next.</p>
+        <p>So we built Nutmeg for small teams and for the DIY-minded nerds who like to run their own tools: lean, honest software you can host on a modest server and truly own. No per-seat pricing, no upsell, no surprises.</p>
+      </blockquote>
+      <div class="maker-sign">
+        <img class="avatar" src="/avatar.svg" alt="Shahi F., maker of Nutmeg" width="64" height="64" loading="lazy" />
+        <div>
+          <div class="signature" aria-hidden="true">Shahi</div>
+          <div class="maker-name">Shahi F. <span>· Maker of Nutmeg</span></div>
+        </div>
+      </div>
+    </figure>
+  </section>
+
   <section class="block wrap">
     <h2>Features</h2>
     <p class="sub">Everything a small team needs, nothing it doesn't.</p>
-    <div class="grid">
-      {features.map(([t, d]) => <div class="card"><h3>{t}</h3><p>{d}</p></div>)}
+    <div class="feature-list">
+      {features.map(([Icon, t, d], i) => (
+        <article class="feature reveal" style={`--i:${i % 3}`}>
+          <span class="feature-icon"><Icon size={26} stroke-width={1.8} aria-hidden="true" /></span>
+          <div><h3>{t}</h3><p>{d}</p></div>
+        </article>
+      ))}
     </div>
   </section>
 
   <section class="block wrap narrow">
-    <div class="card support-card">
+    <div class="card support-card reveal">
       <h2>Support the project</h2>
       <p class="sub">Nutmeg is free and open source, built and maintained in spare time. If it saves you time or money, a coffee helps keep development going. It's entirely optional.</p>
       <a class="btn support" href={SUPPORT} target="_blank" rel="noopener"><span class="heart" aria-hidden="true">♥</span> Buy me a coffee</a>

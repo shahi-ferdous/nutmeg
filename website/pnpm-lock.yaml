@@ -14,9 +14,15 @@ importers:
       '@fontsource-variable/geist':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/mrs-saint-delafield':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/poppins':
         specifier: ^5.3.1
         version: 5.3.1
+      '@lucide/astro':
+        specifier: ^1.94.0
+        version: 1.94.0(astro@5.18.2(@types/node@26.6.12)(rollup@4.71.1)(typescript@5.9.3))
       astro:
         specifier: ^5.0.0
         version: 5.18.2(@types/node@26.6.12)(rollup@4.71.1)(typescript@5.9.3)
@@ -382,6 +388,9 @@ packages:
   '@fontsource-variable/geist@5.3.1':
     resolution: {integrity: sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==}
 
+  '@fontsource/mrs-saint-delafield@5.3.1':
+    resolution: {integrity: sha512-JYytzXwEfEyDrqs/st8BoFimAQ2L/6oh73eLWBdSqiR3yJnn8cQfdr8s9Woael/a2d3YLw/sFj1m+lzngVCR7g==}
+
   '@fontsource/poppins@5.3.1':
     resolution: {integrity: sha512-sH7ktN6Hs8VatX6SgvQCVDXk3HonZZNMPhjJT3PaY/4qhzDWKDcqydQG/550sqbjiSLrEqHTsr0EnAT+zcgq/A==}
 
@@ -540,6 +549,11 @@ packages:
 
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
+
+  '@lucide/astro@1.94.0':
+    resolution: {integrity: sha512-IxPpJb8+VLsVE4QSdopw4l7LEI33bswumRWDDArpnrJhfriVt86OsQSSU0Mv5qTBiNOt5rVGNgPHLM0K05PiUw==}
+    peerDependencies:
+      astro: ^4 || ^5 || ^6 || ^7
 
   '@oslojs/encoding@1.1.0':
     resolution: {integrity: sha512-70wQhgYmndg4GCPxPPxPGevRKqTIJ2Nh4OkiMWmDAVYsTQ+Ta7Sq+rPevXyXGdzr30/qZBnyOalCszoMxlyldQ==}
@@ -1951,6 +1965,8 @@ snapshots:
 
   '@fontsource-variable/geist@5.3.1': {}
 
+  '@fontsource/mrs-saint-delafield@5.3.1': {}
+
   '@fontsource/poppins@5.3.1': {}
 
   '@img/colour@1.1.0':
@@ -2051,6 +2067,10 @@ snapshots:
     optional: true
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
+
+  '@lucide/astro@1.94.0(astro@5.18.2(@types/node@26.6.12)(rollup@4.71.1)(typescript@5.9.3))':
+    dependencies:
+      astro: 5.18.2(@types/node@26.6.12)(rollup@4.71.1)(typescript@5.9.3)
 
   '@oslojs/encoding@1.1.0': {}
 

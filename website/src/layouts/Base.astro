@@ -2,6 +2,7 @@
 import "@fontsource/poppins/600.css";
 import "@fontsource/poppins/700.css";
 import "@fontsource-variable/geist";
+import "@fontsource/mrs-saint-delafield";
 import "../styles/global.css";
 import { REPO, SITE, SUPPORT } from "../config";
 interface Props { title: string; description?: string; wide?: boolean }
@@ -26,6 +27,7 @@ const links = [["/features/", "Features"],["/install/", "Install"],["/docs/confi
     <meta property="og:type" content="website" />
     <meta property="og:image" content={new URL("/icon-512.png", SITE).href} />
     <meta name="theme-color" content="#8a4b24" />
+    <script is:inline>document.documentElement.classList.add("js")</script>
   </head>
   <body>
     <header class="site">
@@ -49,5 +51,15 @@ const links = [["/features/", "Features"],["/install/", "Install"],["/docs/confi
         <span><a href={REPO}>Source</a> · <a href={`${REPO}/issues`}>Issues</a> · <a href="/security/">Security</a> · <a href={SUPPORT} target="_blank" rel="noopener">Support the project</a></span>
       </div>
     </footer>
+    <script is:inline>
+      (function () {
+        var els = document.querySelectorAll(".reveal");
+        if (!("IntersectionObserver" in window)) { els.forEach(function (e) { e.classList.add("visible"); }); return; }
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("visible"); io.unobserve(en.target); } });
+        }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+        els.forEach(function (e) { io.observe(e); });
+      })();
+    </script>
   </body>
 </html>
