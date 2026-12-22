@@ -6,6 +6,7 @@ import {
   ShieldCheckIcon,
   SparklesIcon,
 } from "lucide-react";
+import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getCurrentUser } from "@/server/auth-guard";
@@ -46,12 +47,7 @@ export default async function HomePage() {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
-        <div className="flex items-center gap-2 font-semibold">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            N
-          </span>
-          Nutmeg
-        </div>
+        <Logo priority />
         <nav className="flex items-center gap-2">
           <ThemeToggle />
           <Button variant="ghost" asChild>

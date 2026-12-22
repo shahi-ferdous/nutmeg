@@ -1,3 +1,4 @@
+import { Logo } from "@/components/brand/logo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
@@ -15,12 +16,7 @@ export default async function OnboardingPage() {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="mx-auto flex w-full max-w-2xl items-center justify-between px-6 py-5">
-        <span className="flex items-center gap-2 font-semibold">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            N
-          </span>
-          Nutmeg
-        </span>
+        <Logo priority />
         <ThemeToggle />
       </header>
 

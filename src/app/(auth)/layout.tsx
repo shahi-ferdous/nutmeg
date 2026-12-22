@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/brand/logo";
 import type { ReactNode } from "react";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
@@ -6,11 +7,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     <div className="grid min-h-svh lg:grid-cols-2">
       <div className="flex flex-col gap-4 p-6 md:p-10">
         <div className="flex justify-center md:justify-start">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              N
-            </span>
-            Nutmeg
+          <Link href="/" aria-label="Nutmeg home">
+            <Logo priority />
           </Link>
         </div>
         <div className="flex flex-1 items-center justify-center">
@@ -27,7 +25,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             </p>
             <p className="max-w-md text-sm text-muted-foreground">
               Multi-tenant workspaces, per-project workflows, rich task
-              descriptions and 2&nbsp;GB of attachment storage per workspace.
+              descriptions and image attachments on your own storage.
             </p>
           </div>
           <p className="text-xs text-muted-foreground">
