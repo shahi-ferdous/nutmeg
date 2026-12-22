@@ -1,0 +1,207 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useState } from "react";
+import { LayoutGridIcon, ListIcon, PlusIcon } from "lucide-react";
+import { toast } from "sonner";
+import { Board, groupTasks, type BoardColumns } from "@/components/board/board";
+import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
+import { TaskList } from "@/components/tasks/task-list";
+import { TaskSheet } from "@/components/tasks/task-sheet";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { moveTaskAction } from "@/server/actions/tasks";
+import type { Status, TaskType } from "@/server/db/schema";
+import type { TaskCardData } from "@/server/services/tasks";
+import type { BoardMember } from "@/components/board/board";
+
+export function ProjectView({
+  slug,
+  statuses,
+  tasks,
+  members,
+  taskTypes,
+  view,
+}: {
+  slug: string;
+  statuses: Status[];
+  tasks: TaskCardData[];
+  members: BoardMember[];
+  taskTypes: TaskType[];
+  view: "board" | "list";
+}) {
+  const router = useRouter();
+  const [columns, setColumns] = useState<BoardColumns>(() =>
+    groupTasks(tasks, statuses),
+  );
+  const [seed, setSeed] = useState({ tasks, statuses });
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [createFor, setCreateFor] = useState<string | null>(null);
+  const [currentView, setCurrentView] = useState(view);
+
+  // Reseed the local board when the server sends fresh data. Adjusting state
+  // during render is the recommended alternative to syncing it in an effect.
+  if (seed.tasks !== tasks || seed.statuses !== statuses) {
+    setSeed({ tasks, statuses });
+    setColumns(groupTasks(tasks, statuses));
+  }
+
+  const allTasks = Object.values(columns).flat();
+
+  const revert = useCallback(() => {
+    setColumns(groupTasks(tasks, statuses));
+  }, [tasks, statuses]);
+
+  async function handleMove(
+    taskId: string,
+    statusId: string,
+    beforeTaskId: string | null,
+    afterTaskId: string | null,
+  ) {
+    const snapshot = columns;
+    const result = await moveTaskAction({
+      slug,
+      taskId,
+      statusId,
+      beforeTaskId,
+      afterTaskId,
+    });
+    if (!result.ok) {
+      setColumns(snapshot);
+      toast.error(result.error);
+      return;
+    }
+    setColumns((prev) => ({
+      ...prev,
+      [statusId]: (prev[statusId] ?? []).map((task) =>
+        task.id === taskId ? { ...task, rank: result.data.rank } : task,
+      ),
+    }));
+  }
+
+  function handleTaskCreated(task: TaskCardData) {
+    setColumns((prev) => {
+      const existing = prev[task.statusId] ?? [];
+      if (existing.some((item) => item.id === task.id)) return prev;
+      return { ...prev, [task.statusId]: [...existing, task] };
+    });
+  }
+
+  function handleTaskUpdated(patch: Partial<TaskCardData> & { id: string }) {
+    setColumns((prev) => {
+      const next: BoardColumns = {};
+      for (const [statusId, items] of Object.entries(prev)) {
+        next[statusId] = items
+          .filter((item) => item.id !== patch.id)
+          .concat(
+            items
+              .filter((item) => item.id === patch.id)
+              .map((item) => ({ ...item, ...patch })),
+          );
+      }
+      // Re-bucket moved tasks.
+      const flat = Object.values(next).flat();
+      const regrouped: BoardColumns = {};
+      for (const status of statuses) regrouped[status.id] = [];
+      for (const task of flat) {
+        (regrouped[task.statusId] ??= []).push(task);
+      }
+      return regrouped;
+    });
+  }
+
+  function handleTaskDeleted(taskId: string) {
+    setColumns((prev) => {
+      const next: BoardColumns = {};
+      for (const [statusId, items] of Object.entries(prev)) {
+        next[statusId] = items.filter((item) => item.id !== taskId);
+      }
+      return next;
+    });
+  }
+
+  function changeView(next: string) {
+    const value = next === "list" ? "list" : "board";
+    setCurrentView(value);
+    const params = new URLSearchParams(window.location.search);
+    params.set("view", value);
+    router.replace(`?${params.toString()}`, { scroll: false });
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex items-center gap-2 border-b border-border/60 px-4 py-2">
+        <Tabs value={currentView} onValueChange={changeView}>
+          <TabsList>
+            <TabsTrigger value="board">
+              <LayoutGridIcon />
+              Board
+            </TabsTrigger>
+            <TabsTrigger value="list">
+              <ListIcon />
+              List
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <span className="text-xs text-muted-foreground">
+          {allTasks.length} task{allTasks.length === 1 ? "" : "s"}
+        </span>
+        <Button
+          size="sm"
+          className="ml-auto"
+          onClick={() => setCreateFor(statuses[0]?.id ?? null)}
+          disabled={statuses.length === 0}
+        >
+          <PlusIcon />
+          New task
+        </Button>
+      </div>
+
+      <div className="min-h-0 flex-1">
+        {currentView === "board" ? (
+          <Board
+            statuses={statuses}
+            columns={columns}
+            onColumnsChange={setColumns}
+            onMove={handleMove}
+            onOpenTask={setSelectedTaskId}
+            onAddTask={setCreateFor}
+            onRevert={revert}
+          />
+        ) : (
+          <TaskList
+            slug={slug}
+            statuses={statuses}
+            tasks={allTasks}
+            members={members}
+            onOpenTask={setSelectedTaskId}
+            onUpdated={handleTaskUpdated}
+          />
+        )}
+      </div>
+
+      <TaskSheet
+        slug={slug}
+        taskId={selectedTaskId}
+        statuses={statuses}
+        members={members}
+        taskTypes={taskTypes}
+        onClose={() => setSelectedTaskId(null)}
+        onUpdated={handleTaskUpdated}
+        onDeleted={handleTaskDeleted}
+      />
+
+      <CreateTaskDialog
+        slug={slug}
+        statuses={statuses}
+        members={members}
+        taskTypes={taskTypes}
+        statusId={createFor}
+        onOpenChange={(open) => {
+          if (!open) setCreateFor(null);
+        }}
+        onCreated={handleTaskCreated}
+      />
+    </div>
+  );
+}

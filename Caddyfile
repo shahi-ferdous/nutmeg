@@ -1,0 +1,33 @@
+{$DOMAIN::80} {
+	encode zstd gzip
+
+	# Security headers are also set by Next.js; these cover anything served
+	# before the app (e.g. redirects, ACME).
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+	}
+
+	# ── Operator panel ──────────────────────────────────────────────────────
+	# Restricted by IP at the edge, and answered with 404 rather than 403 so the
+	# panel's existence is not advertised.
+	#
+	# 127.0.0.1 and ::1 are always allowed, so an SSH port-forward
+	# (`ssh -L 8080:localhost:3000 you@vps`) is the break-glass route if you lock
+	# yourself out. Leaving ADMIN_ALLOWED_IPS unset therefore fails closed to
+	# loopback only — deliberate, not silent.
+	@admin path /admin*
+	handle @admin {
+		@allowed remote_ip 127.0.0.1 ::1 {$ADMIN_ALLOWED_IPS}
+		handle @allowed {
+			header Cache-Control "no-store"
+			header X-Robots-Tag "noindex, nofollow"
+			reverse_proxy app:3000
+		}
+		respond 404
+	}
+
+	reverse_proxy app:3000
+}

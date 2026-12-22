@@ -1,0 +1,40 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Features" description="Everything Nutmeg can do: boards, lists, rich tasks, workspaces, invites, security and self-hosting.">
+  <div class="wrap narrow doc">
+    <h1>Features</h1>
+    <h2>Work</h2>
+    <ul>
+      <li><strong>Projects with custom statuses</strong> grouped into categories, shown as a drag-and-drop board or a list.</li>
+      <li><strong>Rich-text task descriptions</strong> (Tiptap) with pasted and dropped images, stored as JSON, never raw HTML.</li>
+      <li><strong>Task types, deadlines and assignees</strong>, plus links between tasks for dependencies and relations.</li>
+      <li><strong>My tasks</strong> view and a command palette for quick navigation.</li>
+      <li>Light and dark themes.</li>
+    </ul>
+    <h2>Teams</h2>
+    <ul>
+      <li><strong>Multiple workspaces</strong> per account, with admin and member roles.</li>
+      <li><strong>Invite links</strong> that expire, cap their uses and can be revoked. Tokens are stored hashed.</li>
+      <li>Optional per-workspace <strong>member cap</strong> and <strong>storage quota</strong> you control.</li>
+    </ul>
+    <h2>Security</h2>
+    <ul>
+      <li><strong>Row-level security</strong> in PostgreSQL isolates every workspace at the database layer.</li>
+      <li>Attachments in a <strong>private bucket</strong>, uploaded with short-lived presigned URLs; size and magic-number checks reject disguised files.</li>
+      <li>Email/password sign-in with optional <strong>Google and GitHub OAuth</strong>; rate limiting on sensitive routes.</li>
+      <li>An <strong>operator panel</strong> gated by a platform-admin role, TOTP, password re-confirmation and an IP allowlist, with an append-only audit log.</li>
+      <li>Strict CSP, HSTS and security headers.</li>
+    </ul>
+    <h2>Self-hosting</h2>
+    <ul>
+      <li>Docker Compose with PostgreSQL, Caddy (automatic HTTPS) and nightly backups.</li>
+      <li>Guided <code>setup.sh</code> that generates all secrets. Migrations run automatically on upgrade.</li>
+      <li>Optional S3-compatible storage and SMTP email. Missing services degrade gracefully.</li>
+      <li>MIT license, no telemetry.</li>
+    </ul>
+    <h2>Not built yet</h2>
+    <p>Realtime sync, subtasks, notifications and activity feeds, and emailed invites are not in the first release — invites are shareable links.</p>
+    <p><a class="btn" href="/install/">Install Nutmeg</a></p>
+  </div>
+</Base>

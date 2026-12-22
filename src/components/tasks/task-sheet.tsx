@@ -1,0 +1,626 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ArrowDownRightIcon,
+  ArrowUpRightIcon,
+  Link2Icon,
+  Loader2Icon,
+  PaperclipIcon,
+  PlusIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
+import { toast } from "sonner";
+import { RichTextEditor } from "@/components/editor/rich-text-editor";
+import { DatePicker } from "@/components/ui-ext/date-picker";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { formatBytes, initialsOf } from "@/lib/format";
+import { uploadImageFile } from "@/lib/upload";
+import type { RichTextDoc } from "@/lib/richtext";
+import {
+  createTaskLinkAction,
+  deleteTaskAction,
+  deleteTaskLinkAction,
+  getTaskDetailAction,
+  searchTasksAction,
+  updateTaskAction,
+} from "@/server/actions/tasks";
+import type { Status, TaskType } from "@/server/db/schema";
+import type { TaskDetail } from "@/server/services/tasks";
+import type { BoardMember } from "@/components/board/board";
+
+const NONE = "__none__";
+
+const LINK_LABELS: Record<string, string> = {
+  related: "Related",
+  blocks: "Blocks",
+  duplicates: "Duplicates",
+  blocked_by: "Blocked by",
+  duplicated_by: "Duplicated by",
+};
+
+export function TaskSheet({
+  slug,
+  taskId,
+  statuses,
+  members,
+  taskTypes,
+  onClose,
+  onUpdated,
+  onDeleted,
+}: {
+  slug: string;
+  taskId: string | null;
+  statuses: Status[];
+  members: BoardMember[];
+  taskTypes: TaskType[];
+  onClose: () => void;
+  onUpdated: (patch: {
+    id: string;
+    title?: string;
+    statusId?: string;
+    deadline?: Date | null;
+    taskType?: { id: string; name: string; color: string } | null;
+    assignee?: { id: string; name: string; image: string | null } | null;
+  }) => void;
+  onDeleted: (taskId: string) => void;
+}) {
+  const [detail, setDetail] = useState<TaskDetail | null>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState<RichTextDoc | null>(null);
+  const [linkSearch, setLinkSearch] = useState("");
+  const [linkResults, setLinkResults] = useState<
+    { id: string; title: string }[]
+  >([]);
+  const [linkType, setLinkType] = useState<"related" | "blocks" | "duplicates">(
+    "related",
+  );
+  const [addingLink, setAddingLink] = useState(false);
+
+  const descriptionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const open = taskId !== null;
+
+  // Load the task whenever the selection changes. Nothing is derived from a
+  // synchronous setState here — `loaded` below tells us whether the detail on
+  // screen belongs to the currently selected task.
+  useEffect(() => {
+    if (!taskId) return;
+    let cancelled = false;
+    getTaskDetailAction({ slug, taskId }).then((result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      setDetail(result.data);
+      setTitle(result.data.task.title);
+      setDescription(result.data.task.description ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, taskId]);
+
+  const loaded = detail !== null && detail.task.id === taskId;
+
+  const reloadLinks = useCallback(async () => {
+    if (!taskId) return;
+    const result = await getTaskDetailAction({ slug, taskId });
+    if (result.ok) setDetail(result.data);
+  }, [slug, taskId]);
+
+  async function saveTitle() {
+    if (!detail || title.trim() === detail.task.title || title.trim() === "") {
+      return;
+    }
+    const result = await updateTaskAction({
+      slug,
+      taskId: detail.task.id,
+      title: title.trim(),
+    });
+    if (!result.ok) {
+      toast.error(result.error);
+      setTitle(detail.task.title);
+      return;
+    }
+    setDetail({ ...detail, task: result.data });
+    onUpdated({ id: result.data.id, title: result.data.title });
+  }
+
+  function handleDescriptionChange(doc: RichTextDoc) {
+    setDescription(doc);
+    if (descriptionTimer.current) clearTimeout(descriptionTimer.current);
+    descriptionTimer.current = setTimeout(() => {
+      void persistDescription(doc);
+    }, 800);
+  }
+
+  async function persistDescription(doc: RichTextDoc | null) {
+    if (!detail) return;
+    const result = await updateTaskAction({
+      slug,
+      taskId: detail.task.id,
+      description: doc,
+    });
+    if (!result.ok) toast.error(result.error);
+  }
+
+  async function patchStatus(statusId: string) {
+    if (!detail) return;
+    const previous = detail;
+    const status = statuses.find((item) => item.id === statusId) ?? null;
+    setDetail({
+      ...detail,
+      task: { ...detail.task, statusId },
+      status: status
+        ? {
+            id: status.id,
+            name: status.name,
+            color: status.color,
+            category: status.category,
+          }
+        : detail.status,
+    });
+    onUpdated({ id: detail.task.id, statusId });
+
+    const result = await updateTaskAction({
+      slug,
+      taskId: detail.task.id,
+      statusId,
+    });
+    if (!result.ok) {
+      setDetail(previous);
+      toast.error(result.error);
+    }
+  }
+
+  async function patchAssignee(assigneeId: string | null) {
+    if (!detail) return;
+    const member = members.find((item) => item.userId === assigneeId) ?? null;
+    const previous = detail;
+    setDetail({
+      ...detail,
+      task: { ...detail.task, assigneeId },
+      assignee: member
+        ? {
+            id: member.userId,
+            name: member.name,
+            email: "",
+            image: member.image,
+          }
+        : null,
+    });
+    onUpdated({
+      id: detail.task.id,
+      assignee: member
+        ? { id: member.userId, name: member.name, image: member.image }
+        : null,
+    });
+
+    const result = await updateTaskAction({
+      slug,
+      taskId: detail.task.id,
+      assigneeId,
+    });
+    if (!result.ok) {
+      setDetail(previous);
+      toast.error(result.error);
+    }
+  }
+
+  async function patchTaskType(taskTypeId: string | null) {
+    if (!detail) return;
+    const type = taskTypes.find((item) => item.id === taskTypeId) ?? null;
+    const previous = detail;
+    setDetail({
+      ...detail,
+      task: { ...detail.task, taskTypeId },
+      taskType: type
+        ? { id: type.id, name: type.name, color: type.color }
+        : null,
+    });
+    onUpdated({
+      id: detail.task.id,
+      taskType: type
+        ? { id: type.id, name: type.name, color: type.color }
+        : null,
+    });
+
+    const result = await updateTaskAction({
+      slug,
+      taskId: detail.task.id,
+      taskTypeId,
+    });
+    if (!result.ok) {
+      setDetail(previous);
+      toast.error(result.error);
+    }
+  }
+
+  async function patchDeadline(deadline: Date | null) {
+    if (!detail) return;
+    const previous = detail;
+    setDetail({ ...detail, task: { ...detail.task, deadline } });
+    onUpdated({ id: detail.task.id, deadline });
+
+    const result = await updateTaskAction({
+      slug,
+      taskId: detail.task.id,
+      deadline: deadline ? deadline.toISOString() : null,
+    });
+    if (!result.ok) {
+      setDetail(previous);
+      toast.error(result.error);
+    }
+  }
+
+  async function handleSearchTasks(term: string) {
+    if (!taskId) return;
+    setLinkSearch(term);
+    const result = await searchTasksAction({
+      slug,
+      term,
+      excludeTaskId: taskId,
+    });
+    if (result.ok) setLinkResults(result.data);
+  }
+
+  async function handleAddLink(targetTaskId: string) {
+    if (!taskId) return;
+    setAddingLink(true);
+    const result = await createTaskLinkAction({
+      slug,
+      sourceTaskId: taskId,
+      targetTaskId,
+      linkType,
+    });
+    setAddingLink(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    setLinkSearch("");
+    setLinkResults([]);
+    await reloadLinks();
+    toast.success("Linked");
+  }
+
+  async function handleDeleteLink(linkId: string) {
+    const result = await deleteTaskLinkAction({ slug, linkId });
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    await reloadLinks();
+  }
+
+  async function handleUpload(file: File): Promise<string | null> {
+    if (!detail) return null;
+    const url = await uploadImageFile(slug, file, detail.task.id);
+    if (url) await reloadLinks();
+    return url;
+  }
+
+  async function handleDelete() {
+    if (!detail) return;
+    const result = await deleteTaskAction({ slug, taskId: detail.task.id });
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    onDeleted(detail.task.id);
+    onClose();
+    toast.success("Task deleted");
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
+      <SheetContent
+        side="right"
+        className="w-full gap-0 p-0 sm:max-w-xl lg:max-w-2xl"
+      >
+        {!loaded ? (
+          <div className="flex h-full items-center justify-center">
+            <Loader2Icon className="size-5 animate-spin text-muted-foreground" />
+          </div>
+        ) : detail ? (
+          <div className="thin-scrollbar flex h-full flex-col overflow-y-auto">
+            <SheetHeader className="gap-3 border-b border-border/60 p-4 pr-12">
+              <SheetTitle className="sr-only">Task details</SheetTitle>
+              <Input
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                onBlur={saveTitle}
+                className="h-9 border-transparent bg-transparent px-0 text-base font-semibold shadow-none focus-visible:border-input focus-visible:px-2"
+                maxLength={200}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  value={detail.task.statusId}
+                  onValueChange={patchStatus}
+                >
+                  <SelectTrigger size="sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {statuses.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        <span
+                          className="size-2 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={detail.task.taskTypeId ?? NONE}
+                  onValueChange={(value) =>
+                    patchTaskType(value === NONE ? null : value)
+                  }
+                >
+                  <SelectTrigger size="sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>No type</SelectItem>
+                    {taskTypes.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={detail.task.assigneeId ?? NONE}
+                  onValueChange={(value) =>
+                    patchAssignee(value === NONE ? null : value)
+                  }
+                >
+                  <SelectTrigger size="sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>Unassigned</SelectItem>
+                    {members.map((item) => (
+                      <SelectItem key={item.userId} value={item.userId}>
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <DatePicker
+                  value={detail.task.deadline}
+                  onChange={patchDeadline}
+                />
+              </div>
+            </SheetHeader>
+
+            <div className="flex flex-col gap-6 p-4">
+              <section className="flex flex-col gap-2">
+                <Label className="text-muted-foreground">Description</Label>
+                <RichTextEditor
+                  value={description}
+                  onChange={handleDescriptionChange}
+                  onUploadImage={handleUpload}
+                />
+              </section>
+
+              <Separator />
+
+              <section className="flex flex-col gap-3">
+                <div className="flex items-center gap-2">
+                  <Link2Icon className="size-4 text-muted-foreground" />
+                  <Label className="text-muted-foreground">Linked tasks</Label>
+                </div>
+
+                <ul className="flex flex-col gap-1.5">
+                  {detail.links.length === 0 ? (
+                    <li className="text-sm text-muted-foreground">
+                      No linked tasks.
+                    </li>
+                  ) : null}
+                  {detail.links.map((link) => (
+                    <li
+                      key={link.id}
+                      className="group flex items-center gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-sm"
+                    >
+                      <Badge
+                        variant="secondary"
+                        className="shrink-0 gap-1 text-[11px] font-normal"
+                      >
+                        {link.linkType === "blocks" &&
+                        link.direction === "incoming" ? (
+                          <ArrowDownRightIcon className="size-3" />
+                        ) : (
+                          <ArrowUpRightIcon className="size-3" />
+                        )}
+                        {
+                          LINK_LABELS[
+                            link.linkType === "blocks" &&
+                            link.direction === "incoming"
+                              ? "blocked_by"
+                              : link.linkType
+                          ]
+                        }
+                      </Badge>
+                      <span className="truncate">{link.task.title}</span>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        className="ml-auto opacity-0 group-hover:opacity-100"
+                        aria-label="Remove link"
+                        onClick={() => handleDeleteLink(link.id)}
+                      >
+                        <XIcon />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex gap-2">
+                    <Select
+                      value={linkType}
+                      onValueChange={(value) =>
+                        setLinkType(
+                          value as "related" | "blocks" | "duplicates",
+                        )
+                      }
+                    >
+                      <SelectTrigger size="sm">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="related">Related to</SelectItem>
+                        <SelectItem value="blocks">Blocks</SelectItem>
+                        <SelectItem value="duplicates">Duplicates</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      value={linkSearch}
+                      onChange={(event) =>
+                        void handleSearchTasks(event.target.value)
+                      }
+                      placeholder="Search tasks to link…"
+                    />
+                  </div>
+
+                  {linkResults.length > 0 ? (
+                    <ul className="flex flex-col overflow-hidden rounded-lg border border-border">
+                      {linkResults.map((result) => (
+                        <li key={result.id}>
+                          <button
+                            type="button"
+                            disabled={addingLink}
+                            onClick={() => void handleAddLink(result.id)}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
+                          >
+                            <PlusIcon className="size-3.5 text-muted-foreground" />
+                            <span className="truncate">{result.title}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              </section>
+
+              <Separator />
+
+              <section className="flex flex-col gap-3">
+                <div className="flex items-center gap-2">
+                  <PaperclipIcon className="size-4 text-muted-foreground" />
+                  <Label className="text-muted-foreground">Attachments</Label>
+                </div>
+                <ul className="flex flex-col gap-1.5">
+                  {detail.attachments.length === 0 ? (
+                    <li className="text-sm text-muted-foreground">
+                      Paste an image into the description, or attach a file.
+                    </li>
+                  ) : null}
+                  {detail.attachments.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex items-center gap-3 rounded-lg bg-muted/50 px-2.5 py-2 text-sm"
+                    >
+                      <PaperclipIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{item.filename}</span>
+                      <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                        {formatBytes(item.sizeBytes)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <Separator />
+
+              <section className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  {detail.assignee ? (
+                    <>
+                      <Avatar className="size-5">
+                        {detail.assignee.image ? (
+                          <AvatarImage src={detail.assignee.image} alt="" />
+                        ) : null}
+                        <AvatarFallback className="text-[10px]">
+                          {initialsOf(detail.assignee.name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      Assigned to {detail.assignee.name}
+                    </>
+                  ) : (
+                    "Unassigned"
+                  )}
+                </div>
+
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="destructive" size="sm">
+                      <Trash2Icon />
+                      Delete task
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete this task?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        The task will be removed from the board. This cannot be
+                        undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={handleDelete}>
+                        Delete
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </section>
+            </div>
+          </div>
+        ) : (
+          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+            Task not found.
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}

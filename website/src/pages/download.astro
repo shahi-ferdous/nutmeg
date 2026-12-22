@@ -1,0 +1,20 @@
+---
+import Base from "../layouts/Base.astro";
+import { RELEASES, REPO, VERSION } from "../config";
+---
+<Base title="Download" description="Download the latest Nutmeg release to host on your own server.">
+  <div class="wrap narrow doc">
+    <h1>Download Nutmeg</h1>
+    <p>Current release: <strong>v{VERSION}</strong> · MIT license</p>
+    <p><a class="btn" href={RELEASES}>Get the latest release</a></p>
+    <p>Each release ships <code>nutmeg-x.y.z.tar.gz</code> (everything needed to run Nutmeg with Docker) and a <code>.sha256</code> checksum.</p>
+    <h2>Verify your download</h2>
+<pre><code>sha256sum -c nutmeg-{VERSION}.tar.gz.sha256   # Linux
+shasum -a 256 -c nutmeg-{VERSION}.tar.gz.sha256   # macOS</code></pre>
+    <h2>From source</h2>
+<pre><code>git clone {REPO}.git
+cd nutmeg
+./scripts/setup.sh</code></pre>
+    <p>Then follow the <a href="/install/">installation guide</a>. See the <a href={`${REPO}/blob/main/CHANGELOG.md`}>changelog</a> for what changed.</p>
+  </div>
+</Base>

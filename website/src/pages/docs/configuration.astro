@@ -1,0 +1,50 @@
+---
+import Base from "../../layouts/Base.astro";
+const groups = [
+  ["Core", [
+    ["DOMAIN", "", "Public domain for automatic HTTPS. Blank serves HTTP on port 80."],
+    ["POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB", "nutmeg / generated", "Database owner account, used for migrations only."],
+    ["APP_DB_PASSWORD", "generated", "Password of the restricted nutmeg_app role the app runs as."],
+    ["BETTER_AUTH_SECRET", "generated", "Signing secret, at least 32 characters."],
+    ["BETTER_AUTH_URL", "http://localhost:3000", "Public URL of your install."],
+    ["NEXT_PUBLIC_APP_URL", "http://localhost:3000", "Same public URL; used in invite links."],
+  ]],
+  ["Limits", [
+    ["WORKSPACE_STORAGE_LIMIT_BYTES", "10737418240", "Attachment quota for each new workspace (bytes)."],
+    ["MAX_MEMBERS_PER_WORKSPACE", "0", "Members per workspace including the owner; 0 is unlimited."],
+    ["MAX_UPLOAD_BYTES", "5242880", "Largest single image."],
+    ["STORAGE_PRESIGN_GET_TTL", "3600", "Seconds a download link stays valid (max 604800)."],
+  ]],
+  ["Storage (S3-compatible, optional)", [
+    ["R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY", "", "Bucket credentials. Never exposed to browsers."],
+    ["R2_BUCKET", "", "Bucket name. Must be private."],
+    ["R2_ACCOUNT_ID", "", "Cloudflare R2 only; derives the endpoint."],
+    ["R2_ENDPOINT", "", "Endpoint URL for any other S3 provider."],
+    ["S3_REGION", "auto", "Region for non-R2 providers."],
+    ["S3_FORCE_PATH_STYLE", "false", "true for MinIO and similar."],
+  ]],
+  ["Email, OAuth, operator panel", [
+    ["SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD", "", "SMTP server. Blank logs emails to the console."],
+    ["EMAIL_FROM", "Nutmeg <no-reply@nutmeg.local>", "Sender address."],
+    ["GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET", "", "Enable Google sign-in."],
+    ["GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET", "", "Enable GitHub sign-in."],
+    ["ADMIN_ALLOWED_IPS", "", "Space-separated IPs/CIDRs allowed to open /admin."],
+  ]],
+] as const;
+---
+<Base title="Configuration reference" description="Every Nutmeg environment variable explained.">
+  <div class="wrap narrow doc">
+    <h1>Configuration reference</h1>
+    <p>Nutmeg is configured through the <code>.env</code> file in your install folder. After editing it, run <code>docker compose up -d</code>.</p>
+    {groups.map(([name, rows]) => (
+      <>
+        <h2>{name}</h2>
+        <table>
+          <thead><tr><th>Variable</th><th>Default</th><th>Description</th></tr></thead>
+          <tbody>{rows.map(([k, d, t]) => <tr><td><code>{k}</code></td><td>{d ? <code>{d}</code> : "—"}</td><td>{t}</td></tr>)}</tbody>
+        </table>
+      </>
+    ))}
+    <div class="note">Changing <code>WORKSPACE_STORAGE_LIMIT_BYTES</code> only affects workspaces created afterwards. To change an existing one: <code>UPDATE workspace SET storage_limit_bytes = 21474836480 WHERE slug = 'your-slug';</code></div>
+  </div>
+</Base>

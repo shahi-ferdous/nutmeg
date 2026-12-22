@@ -1,0 +1,26 @@
+---
+import Base from "../layouts/Base.astro";
+import { REPO } from "../config";
+---
+<Base title="Security" description="How Nutmeg protects your data and how to report a vulnerability.">
+  <div class="wrap narrow doc">
+    <h1>Security</h1>
+    <h2>How your data is protected</h2>
+    <ul>
+      <li>Workspaces are isolated by PostgreSQL row-level security; queries that forget to scope return nothing.</li>
+      <li>The app connects as a restricted database role, never as a superuser.</li>
+      <li>Attachments are private and served via short-lived presigned URLs after a membership check.</li>
+      <li>The operator panel requires platform-admin rights, TOTP, a fresh password confirmation and an IP allowlist.</li>
+      <li>Nutmeg sends no telemetry.</li>
+    </ul>
+    <h2>Hardening your server</h2>
+    <ul>
+      <li>Expose only ports 80 and 443. Never publish Postgres.</li>
+      <li>Keep <code>.env</code> private (<code>chmod 600</code>) and out of version control.</li>
+      <li>Set <code>ADMIN_ALLOWED_IPS</code> to your own addresses.</li>
+      <li>Copy the nightly backups off the server and keep the OS and Docker updated.</li>
+    </ul>
+    <h2>Reporting a vulnerability</h2>
+    <p>Please use <a href={`${REPO}/security/advisories/new`}>private vulnerability reporting</a> on GitHub instead of a public issue.</p>
+  </div>
+</Base>

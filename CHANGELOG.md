@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0
+
+First public, self-hostable release.
+
+- Boards and lists, rich-text tasks, task types, dependency links, invites.
+- Multi-workspace with row-level-security tenant isolation.
+- Optional S3-compatible attachment storage (R2, S3, MinIO, ...).
+- Operator panel with TOTP, IP allowlist and audit log.
+- Configurable `WORKSPACE_STORAGE_LIMIT_BYTES` and `MAX_MEMBERS_PER_WORKSPACE`.
+- Docker Compose install with `scripts/setup.sh`.

@@ -1,0 +1,2 @@
+ALTER TABLE "attachment" ADD COLUMN "storage_key" text NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "attachment_workspace_storage_key_key" ON "attachment" USING btree ("workspace_id","storage_key");

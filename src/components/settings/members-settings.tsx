@@ -1,0 +1,342 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { CheckIcon, CopyIcon, UserMinusIcon } from "lucide-react";
+import { toast } from "sonner";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { formatDateTime, initialsOf } from "@/lib/format";
+import {
+  createInviteAction,
+  revokeInviteAction,
+} from "@/server/actions/invites";
+import {
+  removeMemberAction,
+  updateMemberRoleAction,
+} from "@/server/actions/members";
+import type { WorkspaceRole } from "@/server/db/schema";
+
+export type MemberView = {
+  userId: string;
+  name: string;
+  email: string;
+  image: string | null;
+  role: WorkspaceRole;
+  joinedAt: string;
+};
+
+export type InvitationView = {
+  id: string;
+  role: WorkspaceRole;
+  expiresAt: string;
+  maxUses: number;
+  uses: number;
+  revokedAt: string | null;
+  createdAt: string;
+};
+
+export function MembersSettings({
+  slug,
+  members,
+  invitations,
+  ownerId,
+  currentUserId,
+  maxMembers,
+}: {
+  slug: string;
+  members: MemberView[];
+  invitations: InvitationView[];
+  ownerId: string;
+  currentUserId: string;
+  maxMembers: number;
+}) {
+  const router = useRouter();
+  const [role, setRole] = useState<WorkspaceRole>("member");
+  const [expiresInDays, setExpiresInDays] = useState("7");
+  const [maxUses, setMaxUses] = useState("1");
+  const [pending, setPending] = useState(false);
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const atMemberLimit = maxMembers > 0 && members.length >= maxMembers;
+
+  async function handleInvite(event: React.FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+
+    const result = await createInviteAction({
+      slug,
+      role,
+      expiresInDays: Number(expiresInDays),
+      maxUses: Number(maxUses),
+    });
+
+    setPending(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    setInviteUrl(result.data.url);
+    setCopied(false);
+    router.refresh();
+  }
+
+  async function copyInvite() {
+    if (!inviteUrl) return;
+    await navigator.clipboard.writeText(inviteUrl);
+    setCopied(true);
+    toast.success("Invite link copied");
+  }
+
+  async function changeRole(userId: string, nextRole: WorkspaceRole) {
+    const result = await updateMemberRoleAction({
+      slug,
+      userId,
+      role: nextRole,
+    });
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Role updated");
+    router.refresh();
+  }
+
+  async function removeMember(userId: string) {
+    const result = await removeMemberAction({ slug, userId });
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Member removed");
+    router.refresh();
+  }
+
+  async function revoke(invitationId: string) {
+    const result = await revokeInviteAction({ slug, invitationId });
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+        <div>
+          <h2 className="font-medium">Invite people</h2>
+          <p className="text-sm text-muted-foreground">
+            Generate a link and share it. Invitations are hashed at rest and can
+            be revoked at any time.
+          </p>
+        </div>
+
+        <form
+          onSubmit={handleInvite}
+          className="flex flex-wrap items-end gap-3"
+        >
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="invite-role">Role</Label>
+            <Select
+              value={role}
+              onValueChange={(value) => setRole(value as WorkspaceRole)}
+            >
+              <SelectTrigger id="invite-role" className="w-36">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="member">Member</SelectItem>
+                <SelectItem value="admin">Admin</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="invite-expiry">Expires in (days)</Label>
+            <Input
+              id="invite-expiry"
+              type="number"
+              min={1}
+              max={365}
+              value={expiresInDays}
+              onChange={(event) => setExpiresInDays(event.target.value)}
+              className="w-28"
+            />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="invite-uses">Max uses</Label>
+            <Input
+              id="invite-uses"
+              type="number"
+              min={1}
+              max={1000}
+              value={maxUses}
+              onChange={(event) => setMaxUses(event.target.value)}
+              className="w-24"
+            />
+          </div>
+
+          <Button type="submit" disabled={pending || atMemberLimit}>
+            {pending ? "Generating…" : "Create invite link"}
+          </Button>
+        </form>
+
+        {atMemberLimit ? (
+          <p className="text-sm text-amber-600 dark:text-amber-500">
+            This workspace is at its {maxMembers}-member limit. Remove a member
+            to invite someone new.
+          </p>
+        ) : null}
+
+        {inviteUrl ? (
+          <div className="flex items-center gap-2 rounded-lg bg-muted p-2">
+            <Input
+              readOnly
+              value={inviteUrl}
+              className="border-0 bg-transparent"
+            />
+            <Button variant="outline" size="sm" onClick={copyInvite}>
+              {copied ? <CheckIcon /> : <CopyIcon />}
+              {copied ? "Copied" : "Copy"}
+            </Button>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-medium">
+          Members ({members.length}
+          {maxMembers > 0 ? ` of ${maxMembers}` : ""})
+        </h2>
+        <ul className="flex flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+          {members.map((member) => {
+            const isOwner = member.userId === ownerId;
+            const isSelf = member.userId === currentUserId;
+            return (
+              <li
+                key={member.userId}
+                className="flex flex-wrap items-center gap-3 border-b border-border/50 px-3 py-2.5 last:border-b-0"
+              >
+                <Avatar className="size-8">
+                  {member.image ? (
+                    <AvatarImage src={member.image} alt="" />
+                  ) : null}
+                  <AvatarFallback className="text-xs">
+                    {initialsOf(member.name)}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">
+                    {member.name}
+                    {isSelf ? (
+                      <span className="ml-1.5 text-xs text-muted-foreground">
+                        (you)
+                      </span>
+                    ) : null}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {member.email}
+                  </p>
+                </div>
+
+                {isOwner ? (
+                  <Badge variant="secondary">Owner</Badge>
+                ) : (
+                  <Select
+                    value={member.role}
+                    onValueChange={(value) =>
+                      void changeRole(member.userId, value as WorkspaceRole)
+                    }
+                  >
+                    <SelectTrigger size="sm" className="w-32">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="member">Member</SelectItem>
+                      <SelectItem value="admin">Admin</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Remove ${member.name}`}
+                  disabled={isOwner || isSelf}
+                  onClick={() => void removeMember(member.userId)}
+                >
+                  <UserMinusIcon />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {invitations.length > 0 ? (
+        <>
+          <Separator />
+          <section className="flex flex-col gap-3">
+            <h2 className="font-medium">Invitation links</h2>
+            <ul className="flex flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+              {invitations.map((invitation) => {
+                const expired = new Date(invitation.expiresAt) < new Date();
+                const exhausted = invitation.uses >= invitation.maxUses;
+                const inactive =
+                  expired || exhausted || invitation.revokedAt !== null;
+                return (
+                  <li
+                    key={invitation.id}
+                    className="flex flex-wrap items-center gap-3 border-b border-border/50 px-3 py-2.5 last:border-b-0"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium capitalize">
+                        {invitation.role} invite
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Expires {formatDateTime(invitation.expiresAt)} ·{" "}
+                        {invitation.uses}/{invitation.maxUses} used
+                      </p>
+                    </div>
+                    <Badge variant={inactive ? "outline" : "secondary"}>
+                      {invitation.revokedAt
+                        ? "Revoked"
+                        : exhausted
+                          ? "Used up"
+                          : expired
+                            ? "Expired"
+                            : "Active"}
+                    </Badge>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={inactive}
+                      onClick={() => void revoke(invitation.id)}
+                    >
+                      Revoke
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,217 @@
+"use client";
+
+import { useMemo } from "react";
+import { toast } from "sonner";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { DatePicker } from "@/components/ui-ext/date-picker";
+import { deadlineTone } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { updateTaskAction } from "@/server/actions/tasks";
+import type { Status } from "@/server/db/schema";
+import type { TaskCardData } from "@/server/services/tasks";
+import type { BoardMember } from "@/components/board/board";
+
+const NONE = "__none__";
+
+export function TaskList({
+  slug,
+  statuses,
+  tasks,
+  members,
+  onOpenTask,
+  onUpdated,
+}: {
+  slug: string;
+  statuses: Status[];
+  tasks: TaskCardData[];
+  members: BoardMember[];
+  onOpenTask: (taskId: string) => void;
+  onUpdated: (patch: Partial<TaskCardData> & { id: string }) => void;
+}) {
+  const statusOrder = useMemo(
+    () => new Map(statuses.map((status, index) => [status.id, index])),
+    [statuses],
+  );
+
+  const ordered = useMemo(
+    () =>
+      [...tasks].sort((a, b) => {
+        const orderDiff =
+          (statusOrder.get(a.statusId) ?? 0) -
+          (statusOrder.get(b.statusId) ?? 0);
+        if (orderDiff !== 0) return orderDiff;
+        return a.rank - b.rank;
+      }),
+    [tasks, statusOrder],
+  );
+
+  async function patchStatus(task: TaskCardData, statusId: string) {
+    const previous = task.statusId;
+    onUpdated({ id: task.id, statusId });
+    const result = await updateTaskAction({ slug, taskId: task.id, statusId });
+    if (!result.ok) {
+      onUpdated({ id: task.id, statusId: previous });
+      toast.error(result.error);
+    }
+  }
+
+  async function patchAssignee(task: TaskCardData, assigneeId: string | null) {
+    const previous = task.assignee;
+    const member = members.find((item) => item.userId === assigneeId) ?? null;
+    onUpdated({
+      id: task.id,
+      assignee: member
+        ? { id: member.userId, name: member.name, image: member.image }
+        : null,
+    });
+    const result = await updateTaskAction({
+      slug,
+      taskId: task.id,
+      assigneeId,
+    });
+    if (!result.ok) {
+      onUpdated({ id: task.id, assignee: previous });
+      toast.error(result.error);
+    }
+  }
+
+  async function patchDeadline(task: TaskCardData, deadline: Date | null) {
+    const previous = task.deadline;
+    onUpdated({ id: task.id, deadline });
+    const result = await updateTaskAction({
+      slug,
+      taskId: task.id,
+      deadline: deadline ? deadline.toISOString() : null,
+    });
+    if (!result.ok) {
+      onUpdated({ id: task.id, deadline: previous });
+      toast.error(result.error);
+    }
+  }
+
+  return (
+    <div className="thin-scrollbar h-full overflow-auto">
+      <Table>
+        <TableHeader className="sticky top-0 z-10 bg-background">
+          <TableRow>
+            <TableHead className="min-w-64">Task</TableHead>
+            <TableHead className="w-40">Status</TableHead>
+            <TableHead className="w-44">Assignee</TableHead>
+            <TableHead className="w-40">Type</TableHead>
+            <TableHead className="w-40">Deadline</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {ordered.length === 0 ? (
+            <TableRow>
+              <TableCell
+                colSpan={5}
+                className="h-24 text-center text-muted-foreground"
+              >
+                No tasks yet.
+              </TableCell>
+            </TableRow>
+          ) : null}
+          {ordered.map((task) => {
+            const tone = deadlineTone(task.deadline);
+            return (
+              <TableRow key={task.id} className="group">
+                <TableCell>
+                  <button
+                    type="button"
+                    onClick={() => onOpenTask(task.id)}
+                    className="line-clamp-1 text-left font-medium hover:underline"
+                  >
+                    {task.title}
+                  </button>
+                </TableCell>
+                <TableCell>
+                  <Select
+                    value={task.statusId}
+                    onValueChange={(value) => void patchStatus(task, value)}
+                  >
+                    <SelectTrigger size="sm" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {statuses.map((status) => (
+                        <SelectItem key={status.id} value={status.id}>
+                          <span
+                            className="size-2 rounded-full"
+                            style={{ backgroundColor: status.color }}
+                          />
+                          {status.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell>
+                  <Select
+                    value={task.assignee?.id ?? NONE}
+                    onValueChange={(value) =>
+                      void patchAssignee(task, value === NONE ? null : value)
+                    }
+                  >
+                    <SelectTrigger size="sm" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE}>Unassigned</SelectItem>
+                      {members.map((member) => (
+                        <SelectItem key={member.userId} value={member.userId}>
+                          {member.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell>
+                  {task.taskType ? (
+                    <Badge
+                      variant="secondary"
+                      className="gap-1 text-[11px] font-normal"
+                      style={{
+                        backgroundColor: `color-mix(in oklch, ${task.taskType.color} 16%, transparent)`,
+                        color: task.taskType.color,
+                      }}
+                    >
+                      {task.taskType.name}
+                    </Badge>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <DatePicker
+                    value={task.deadline}
+                    onChange={(date) => void patchDeadline(task, date)}
+                    className={cn(
+                      tone === "overdue" && "[&_button]:text-destructive",
+                      tone === "today" && "[&_button]:text-brand",
+                    )}
+                  />
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}

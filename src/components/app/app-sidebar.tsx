@@ -1,0 +1,145 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  CalendarClockIcon,
+  FolderIcon,
+  PlusIcon,
+  SettingsIcon,
+} from "lucide-react";
+import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
+import { UserMenu } from "@/components/app/user-menu";
+import { WorkspaceSwitcher } from "@/components/app/workspace-switcher";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+} from "@/components/ui/sidebar";
+
+type WorkspaceOption = { id: string; name: string; slug: string };
+type ProjectOption = { id: string; name: string };
+
+export function AppSidebar({
+  workspace,
+  workspaces,
+  projects,
+  isAdmin,
+  user,
+}: {
+  workspace: WorkspaceOption;
+  workspaces: WorkspaceOption[];
+  projects: ProjectOption[];
+  isAdmin: boolean;
+  user: { name: string; email: string; image: string | null };
+}) {
+  const pathname = usePathname();
+
+  return (
+    <>
+      <Sidebar collapsible="icon">
+        <SidebarHeader>
+          <WorkspaceSwitcher current={workspace} workspaces={workspaces} />
+        </SidebarHeader>
+
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupLabel>Views</SidebarGroupLabel>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname === `/w/${workspace.slug}/my-tasks`}
+                  tooltip="My Tasks"
+                >
+                  <Link href={`/w/${workspace.slug}/my-tasks`}>
+                    <CalendarClockIcon />
+                    <span>My Tasks</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
+
+          <SidebarGroup>
+            <SidebarGroupLabel>Projects</SidebarGroupLabel>
+            <SidebarMenu>
+              {projects.map((project) => {
+                const href = `/w/${workspace.slug}/p/${project.id}`;
+                return (
+                  <SidebarMenuItem key={project.id}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname.startsWith(href)}
+                      tooltip={project.name}
+                    >
+                      <Link href={href}>
+                        <FolderIcon />
+                        <span>{project.name}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+
+              {isAdmin ? (
+                <SidebarMenuItem>
+                  <CreateProjectDialog
+                    slug={workspace.slug}
+                    trigger={
+                      <SidebarMenuButton tooltip="New project">
+                        <PlusIcon />
+                        <span>New project</span>
+                      </SidebarMenuButton>
+                    }
+                  />
+                </SidebarMenuItem>
+              ) : null}
+
+              {projects.length === 0 && !isAdmin ? (
+                <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                  No projects yet.
+                </p>
+              ) : null}
+            </SidebarMenu>
+          </SidebarGroup>
+        </SidebarContent>
+
+        <SidebarFooter>
+          {isAdmin ? (
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname.startsWith(
+                    `/w/${workspace.slug}/settings`,
+                  )}
+                  tooltip="Settings"
+                >
+                  <Link href={`/w/${workspace.slug}/settings/members`}>
+                    <SettingsIcon />
+                    <span>Settings</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          ) : null}
+          <UserMenu
+            user={user}
+            settingsHref={
+              isAdmin ? `/w/${workspace.slug}/settings/members` : null
+            }
+          />
+        </SidebarFooter>
+        <SidebarRail />
+      </Sidebar>
+    </>
+  );
+}

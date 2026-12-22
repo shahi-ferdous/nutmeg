@@ -1,0 +1,157 @@
+---
+import Base from "../layouts/Base.astro";
+import { RELEASES } from "../config";
+const c = {
+  docker: `curl -fsSL https://get.docker.com | sh
+docker compose version`,
+  extract: `tar -xzf nutmeg-*.tar.gz
+cd nutmeg-*`,
+  setup: `./scripts/setup.sh`,
+  logs: `docker compose ps
+docker compose logs -f app`,
+  admin: `docker compose run --rm --entrypoint "" migrate \\
+  pnpm exec tsx scripts/admin.ts grant you@example.com "primary operator"`,
+  cors: `[
+  {
+    "AllowedOrigins": ["https://tasks.example.com"],
+    "AllowedMethods": ["GET", "PUT", "HEAD"],
+    "AllowedHeaders": ["Content-Type"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]`,
+  r2: `R2_ACCOUNT_ID="your-cloudflare-account-id"
+R2_ACCESS_KEY_ID="..."
+R2_SECRET_ACCESS_KEY="..."
+R2_BUCKET="nutmeg"`,
+  s3: `R2_ENDPOINT="https://minio.example.com"
+R2_ACCESS_KEY_ID="..."
+R2_SECRET_ACCESS_KEY="..."
+R2_BUCKET="nutmeg"
+S3_REGION="us-east-1"
+S3_FORCE_PATH_STYLE="true"   # MinIO`,
+  smtp: `SMTP_HOST="smtp.example.com"
+SMTP_PORT="587"
+SMTP_USER="..."
+SMTP_PASSWORD="..."
+EMAIL_FROM="Nutmeg <no-reply@example.com>"`,
+  apply: `docker compose up -d`,
+  upgrade: `# from the folder that holds your current install
+cp .env ../nutmeg.env.bak
+tar -xzf ../nutmeg-NEW.tar.gz --strip-components=1
+docker compose up -d --build`,
+  backup: `docker compose exec backup ls /backups
+docker compose cp backup:/backups ./backups
+# restore:
+gunzip -c backups/nutmeg-DATE.sql.gz | docker compose exec -T db psql -U nutmeg nutmeg`,
+  manual: `# Node 24, pnpm and PostgreSQL 15+ required
+export DATABASE_ADMIN_URL="postgres://owner:pw@localhost:5432/nutmeg"
+export DATABASE_URL="postgres://nutmeg_app:apppw@localhost:5432/nutmeg"
+export APP_DB_PASSWORD="apppw"
+export BETTER_AUTH_SECRET="$(openssl rand -base64 32)"
+export BETTER_AUTH_URL="https://tasks.example.com"
+export NEXT_PUBLIC_APP_URL="https://tasks.example.com"
+pnpm install --frozen-lockfile
+pnpm db:migrate:prod
+pnpm build
+node .next/standalone/server.js   # or: pnpm start`,
+  systemd: `[Unit]
+Description=Nutmeg
+After=network.target postgresql.service
+
+[Service]
+WorkingDirectory=/opt/nutmeg
+EnvironmentFile=/opt/nutmeg/.env
+Environment=NODE_ENV=production PORT=3000
+ExecStart=/usr/bin/node .next/standalone/server.js
+Restart=always
+User=nutmeg
+
+[Install]
+WantedBy=multi-user.target`,
+  remove: `docker compose down        # keep data
+docker compose down -v     # DELETE all data too`,
+};
+---
+<Base title="Installation guide" description="Step-by-step guide to install and host Nutmeg on your own server with Docker.">
+  <div class="wrap narrow doc">
+    <h1>Installation guide</h1>
+    <p>This guide installs Nutmeg on a Linux server with Docker. It takes about ten minutes.</p>
+
+    <h2 id="requirements">1. Requirements</h2>
+    <ul>
+      <li>A Linux server (Ubuntu 22.04+/Debian 12+ recommended) with 1 vCPU, 1–2 GB RAM and 10 GB disk. The first build needs about 2 GB of RAM; add swap on small servers.</li>
+      <li>Docker Engine with the Compose v2 plugin.</li>
+      <li>Optional but recommended: a domain name, with ports 80 and 443 open.</li>
+    </ul>
+<pre><code>{c.docker}</code></pre>
+
+    <h2 id="download">2. Download and extract</h2>
+    <p>Download <code>nutmeg-x.y.z.tar.gz</code> from the <a href={RELEASES}>latest release</a> onto your server (for example with <code>curl -LO</code> or <code>wget</code>), then:</p>
+<pre><code>{c.extract}</code></pre>
+
+    <h2 id="domain">3. Point your domain (optional)</h2>
+    <p>Create an <code>A</code> record, e.g. <code>tasks.example.com</code>, pointing at your server's IP. Caddy obtains and renews the HTTPS certificate automatically. If you use Cloudflare DNS, set the record to <em>DNS only</em> (grey cloud) until the certificate is issued, or set SSL mode to Full (strict).</p>
+
+    <h2 id="setup">4. Run the setup script</h2>
+<pre><code>{c.setup}</code></pre>
+    <p>It asks for your domain (press Enter to use plain HTTP on this machine), creates <code>.env</code> with freshly generated passwords and secrets, builds the images and starts everything. Database migrations run automatically before the app starts. The first build takes a few minutes.</p>
+<pre><code>{c.logs}</code></pre>
+
+    <h2 id="first-account">5. Create your account</h2>
+    <p>Open your URL and sign up. You'll be asked to create your first workspace. Invite teammates from <em>Settings → Members</em> with an invite link.</p>
+
+    <h2 id="operator">6. Operator panel (optional)</h2>
+    <p>The <code>/admin</code> panel lets you monitor and suspend workspaces. It cannot be enabled from the web. Grant it from the server to an account that already exists:</p>
+<pre><code>{c.admin}</code></pre>
+    <p>Then set <code>ADMIN_ALLOWED_IPS="your.ip.address"</code> in <code>.env</code>, run <code>docker compose up -d</code>, and visit <code>/admin</code>. You'll enroll an authenticator app on first use. Without an allowlist the panel is reachable only from the server itself (for example, through <code>ssh -L 8080:localhost:3000</code>).</p>
+
+    <h2 id="storage">7. File attachments (optional)</h2>
+    <p>Pasted images need an S3-compatible bucket. Without one, uploads are disabled and everything else works. Create a <strong>private</strong> bucket and an access key limited to it, then add to <code>.env</code>:</p>
+    <h3>Cloudflare R2</h3>
+<pre><code>{c.r2}</code></pre>
+    <h3>AWS S3, MinIO, Backblaze or others</h3>
+<pre><code>{c.s3}</code></pre>
+    <p>Browsers upload directly to the bucket, so add a CORS rule for your site's address:</p>
+<pre><code>{c.cors}</code></pre>
+    <p>Apply with <code>docker compose up -d</code>.</p>
+
+    <h2 id="email">8. Email (optional)</h2>
+    <p>Used for account emails such as password resets. If blank, messages are printed to the app log.</p>
+<pre><code>{c.smtp}</code></pre>
+    <p>Google and GitHub sign-in are enabled by setting <code>GOOGLE_CLIENT_ID/SECRET</code> or <code>GITHUB_CLIENT_ID/SECRET</code>; use <code>https://your-domain/api/auth/callback/google</code> (or <code>/github</code>) as the redirect URL.</p>
+
+    <h2 id="limits">9. Limits</h2>
+    <p>New workspaces get <code>WORKSPACE_STORAGE_LIMIT_BYTES</code> of attachment space (default 10 GiB). <code>MAX_MEMBERS_PER_WORKSPACE</code> caps members; <code>0</code> means unlimited. See the <a href="/docs/configuration/">configuration reference</a>.</p>
+
+    <h2 id="backups">10. Backups</h2>
+    <p>A nightly database dump is stored in the <code>backups</code> Docker volume for 14 days. Copy it off the server regularly. Attachments live in your bucket, so back that up with your provider's tools.</p>
+<pre><code>{c.backup}</code></pre>
+
+    <h2 id="upgrade">11. Upgrading</h2>
+<pre><code>{c.upgrade}</code></pre>
+    <p>Your <code>.env</code> and data are kept. Read the changelog first for breaking changes.</p>
+
+    <h2 id="manual">Manual install (without Docker)</h2>
+    <p>Prefer to run it directly? Install Node 24, pnpm and PostgreSQL, extract the release to <code>/opt/nutmeg</code>, then:</p>
+<pre><code>{c.manual}</code></pre>
+    <p>Put a reverse proxy (Caddy, nginx) in front for HTTPS, and run it under systemd:</p>
+<pre><code>{c.systemd}</code></pre>
+
+    <h2 id="troubleshooting">Troubleshooting</h2>
+    <table>
+      <thead><tr><th>Problem</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td>Site not reachable</td><td>Check <code>docker compose ps</code>, that ports 80/443 are open, and DNS points at the server.</td></tr>
+        <tr><td>Certificate not issued</td><td>The domain must resolve to this server and port 80 must be reachable. See <code>docker compose logs caddy</code>.</td></tr>
+        <tr><td>Sign-in loops or "invalid origin"</td><td><code>BETTER_AUTH_URL</code> and <code>NEXT_PUBLIC_APP_URL</code> must exactly match the address in your browser.</td></tr>
+        <tr><td>Uploads fail</td><td>Storage not configured, or the bucket CORS lacks your site's origin. Check the browser console.</td></tr>
+        <tr><td>Build killed / out of memory</td><td>Add swap or build on a larger machine.</td></tr>
+        <tr><td>/admin shows 404</td><td>Your IP is not in <code>ADMIN_ALLOWED_IPS</code>, or the account is not a platform admin.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="uninstall">Uninstall</h2>
+<pre><code>{c.remove}</code></pre>
+  </div>
+</Base>

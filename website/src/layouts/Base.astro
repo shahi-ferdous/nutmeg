@@ -1,0 +1,44 @@
+---
+import "../styles/global.css";
+import { REPO, SITE } from "../config";
+interface Props { title: string; description?: string; wide?: boolean }
+const { title, description = "Nutmeg is a free, open-source project and task manager you host on your own server.", wide } = Astro.props;
+const path = Astro.url.pathname;
+const full = title === "Nutmeg" ? title : `${title} · Nutmeg`;
+const links = [["/features/", "Features"],["/install/", "Install"],["/docs/configuration/", "Configuration"],["/download/", "Download"],["/security/", "Security"]];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(path, SITE).href} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#8a4b24" />
+  </head>
+  <body>
+    <header class="site">
+      <div class="wrap">
+        <a class="brand" href="/"><span class="logo">N</span>Nutmeg</a>
+        <nav class="main">
+          {links.map(([href, label]) => <a href={href} aria-current={path === href ? "page" : undefined}>{label}</a>)}
+          <a href={REPO}>GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer class="site">
+      <div class="wrap">
+        <span>Nutmeg is open source under the MIT license.</span>
+        <span><a href={REPO}>Source</a> · <a href={`${REPO}/issues`}>Issues</a> · <a href="/security/">Security</a></span>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,766 @@
+import "server-only";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import type { RichTextDoc } from "@/lib/richtext";
+import { RANK_STEP, rankBetween, ranksByPosition } from "@/lib/rank";
+import type { MembershipContext } from "@/server/auth-guard";
+import type { Transaction } from "@/server/db";
+import { tenantScope, withTenant } from "@/server/db/tenant";
+import {
+  attachment,
+  project,
+  status,
+  task,
+  taskLink,
+  taskType,
+  user,
+  type Task,
+  type TaskLinkType,
+} from "@/server/db/schema";
+
+export type TaskCardData = {
+  id: string;
+  title: string;
+  projectId: string;
+  statusId: string;
+  deadline: Date | null;
+  rank: number;
+  taskType: { id: string; name: string; color: string } | null;
+  assignee: { id: string; name: string; image: string | null } | null;
+  linkCount: number;
+};
+
+const taskCardSelection = {
+  id: task.id,
+  title: task.title,
+  projectId: task.projectId,
+  statusId: task.statusId,
+  deadline: task.deadline,
+  rank: task.rank,
+  taskTypeId: taskType.id,
+  taskTypeName: taskType.name,
+  taskTypeColor: taskType.color,
+  assigneeId: user.id,
+  assigneeName: user.name,
+  assigneeImage: user.image,
+};
+
+type TaskCardRow = {
+  id: string;
+  title: string;
+  projectId: string;
+  statusId: string;
+  deadline: Date | null;
+  rank: number;
+  taskTypeId: string | null;
+  taskTypeName: string | null;
+  taskTypeColor: string | null;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  assigneeImage: string | null;
+};
+
+function toTaskCard(row: TaskCardRow, linkCount = 0): TaskCardData {
+  return {
+    id: row.id,
+    title: row.title,
+    projectId: row.projectId,
+    statusId: row.statusId,
+    deadline: row.deadline,
+    rank: row.rank,
+    taskType:
+      row.taskTypeId && row.taskTypeName
+        ? {
+            id: row.taskTypeId,
+            name: row.taskTypeName,
+            color: row.taskTypeColor ?? "#64748b",
+          }
+        : null,
+    assignee:
+      row.assigneeId && row.assigneeName
+        ? {
+            id: row.assigneeId,
+            name: row.assigneeName,
+            image: row.assigneeImage,
+          }
+        : null,
+    linkCount,
+  };
+}
+
+/** Count of incoming + outgoing links for a set of tasks. */
+async function linkCountsFor(
+  tx: Transaction,
+  workspaceId: string,
+  taskIds: string[],
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (taskIds.length === 0) return counts;
+
+  const outgoing = await tx
+    .select({ taskId: taskLink.sourceTaskId, total: count() })
+    .from(taskLink)
+    .where(
+      and(
+        eq(taskLink.workspaceId, workspaceId),
+        inArray(taskLink.sourceTaskId, taskIds),
+      ),
+    )
+    .groupBy(taskLink.sourceTaskId);
+
+  const incoming = await tx
+    .select({ taskId: taskLink.targetTaskId, total: count() })
+    .from(taskLink)
+    .where(
+      and(
+        eq(taskLink.workspaceId, workspaceId),
+        inArray(taskLink.targetTaskId, taskIds),
+      ),
+    )
+    .groupBy(taskLink.targetTaskId);
+
+  for (const row of [...outgoing, ...incoming]) {
+    counts.set(row.taskId, (counts.get(row.taskId) ?? 0) + Number(row.total));
+  }
+
+  return counts;
+}
+
+async function withLinkCounts(
+  tx: Transaction,
+  workspaceId: string,
+  rows: TaskCardRow[],
+): Promise<TaskCardData[]> {
+  const counts = await linkCountsFor(
+    tx,
+    workspaceId,
+    rows.map((r) => r.id),
+  );
+  return rows.map((row) => toTaskCard(row, counts.get(row.id) ?? 0));
+}
+
+export type TaskQuery = {
+  projectId?: string;
+  assigneeId?: string | null;
+  statusIds?: string[];
+  taskTypeIds?: string[];
+  search?: string;
+  includeCompleted?: boolean;
+};
+
+export async function listTasks(
+  ctx: MembershipContext,
+  query: TaskQuery,
+): Promise<TaskCardData[]> {
+  return withTenant(tenantScope(ctx), async (tx) => {
+    const conditions = [
+      eq(task.workspaceId, ctx.workspace.id),
+      isNull(task.deletedAt),
+    ];
+
+    if (query.projectId) conditions.push(eq(task.projectId, query.projectId));
+    if (query.assigneeId)
+      conditions.push(eq(task.assigneeId, query.assigneeId));
+    if (query.statusIds?.length) {
+      conditions.push(inArray(task.statusId, query.statusIds));
+    }
+    if (query.taskTypeIds?.length) {
+      conditions.push(inArray(task.taskTypeId, query.taskTypeIds));
+    }
+    if (query.search) {
+      conditions.push(
+        sql`${task.title} ilike ${"%" + query.search.replace(/[%_]/g, "") + "%"}`,
+      );
+    }
+    if (!query.includeCompleted) {
+      conditions.push(sql`${status.category} <> 'done'`);
+    }
+
+    const rows = await tx
+      .select(taskCardSelection)
+      .from(task)
+      .leftJoin(taskType, eq(taskType.id, task.taskTypeId))
+      .leftJoin(user, eq(user.id, task.assigneeId))
+      .innerJoin(status, eq(status.id, task.statusId))
+      .where(and(...conditions))
+      .orderBy(asc(task.rank), asc(task.createdAt));
+
+    return withLinkCounts(tx, ctx.workspace.id, rows);
+  });
+}
+
+export async function listMyTasks(
+  ctx: MembershipContext,
+): Promise<TaskCardData[]> {
+  return withTenant(tenantScope(ctx), async (tx) => {
+    const rows = await tx
+      .select(taskCardSelection)
+      .from(task)
+      .leftJoin(taskType, eq(taskType.id, task.taskTypeId))
+      .leftJoin(user, eq(user.id, task.assigneeId))
+      .where(
+        and(
+          eq(task.workspaceId, ctx.workspace.id),
+          eq(task.assigneeId, ctx.user.id),
+          isNull(task.deletedAt),
+        ),
+      )
+      .orderBy(sql`${task.deadline} asc nulls last`, desc(task.updatedAt));
+
+    return withLinkCounts(tx, ctx.workspace.id, rows);
+  });
+}
+
+async function assertStatusInProject(
+  tx: Transaction,
+  workspaceId: string,
+  projectId: string,
+  statusId: string,
+): Promise<void> {
+  const rows = await tx
+    .select({ id: status.id })
+    .from(status)
+    .where(
+      and(
+        eq(status.id, statusId),
+        eq(status.projectId, projectId),
+        eq(status.workspaceId, workspaceId),
+      ),
+    )
+    .limit(1);
+  if (rows.length === 0) throw new Error("Status does not belong to project");
+}
+
+async function assertProjectInWorkspace(
+  tx: Transaction,
+  workspaceId: string,
+  projectId: string,
+): Promise<void> {
+  const rows = await tx
+    .select({ id: project.id })
+    .from(project)
+    .where(and(eq(project.id, projectId), eq(project.workspaceId, workspaceId)))
+    .limit(1);
+  if (rows.length === 0) throw new Error("Project not found");
+}
+
+async function nextRankInColumn(
+  tx: Transaction,
+  workspaceId: string,
+  projectId: string,
+  statusId: string,
+): Promise<number> {
+  const [row] = await tx
+    .select({ rank: task.rank })
+    .from(task)
+    .where(
+      and(
+        eq(task.workspaceId, workspaceId),
+        eq(task.projectId, projectId),
+        eq(task.statusId, statusId),
+        isNull(task.deletedAt),
+      ),
+    )
+    .orderBy(desc(task.rank))
+    .limit(1);
+  return row ? row.rank + RANK_STEP : RANK_STEP;
+}
+
+export type CreateTaskInput = {
+  projectId: string;
+  statusId: string;
+  title: string;
+  description?: RichTextDoc | null;
+  taskTypeId?: string | null;
+  assigneeId?: string | null;
+  deadline?: Date | null;
+};
+
+export async function createTask(
+  ctx: MembershipContext,
+  input: CreateTaskInput,
+): Promise<Task> {
+  return withTenant(tenantScope(ctx), async (tx) => {
+    await assertProjectInWorkspace(tx, ctx.workspace.id, input.projectId);
+    await assertStatusInProject(
+      tx,
+      ctx.workspace.id,
+      input.projectId,
+      input.statusId,
+    );
+
+    const rank = await nextRankInColumn(
+      tx,
+      ctx.workspace.id,
+      input.projectId,
+      input.statusId,
+    );
+
+    const [created] = await tx
+      .insert(task)
+      .values({
+        workspaceId: ctx.workspace.id,
+        projectId: input.projectId,
+        statusId: input.statusId,
+        title: input.title,
+        description: input.description ?? null,
+        taskTypeId: input.taskTypeId ?? null,
+        assigneeId: input.assigneeId ?? null,
+        deadline: input.deadline ?? null,
+        rank,
+        createdBy: ctx.user.id,
+      })
+      .returning();
+
+    return created;
+  });
+}
+
+export type UpdateTaskInput = {
+  taskId: string;
+  title?: string;
+  description?: RichTextDoc | null;
+  taskTypeId?: string | null;
+  assigneeId?: string | null;
+  deadline?: Date | null;
+  statusId?: string;
+};
+
+export async function updateTask(
+  ctx: MembershipContext,
+  input: UpdateTaskInput,
+): Promise<Task> {
+  return withTenant(tenantScope(ctx), async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(task)
+      .where(
+        and(eq(task.id, input.taskId), eq(task.workspaceId, ctx.workspace.id)),
+      )
+      .limit(1);
+
+    if (!existing) throw new Error("Task not found");
+
+    let statusId = existing.statusId;
+    let rank = existing.rank;
+
+    if (input.statusId && input.statusId !== existing.statusId) {
+      await assertStatusInProject(
+        tx,
+        ctx.workspace.id,
+        existing.projectId,
+        input.statusId,
+      );
+      statusId = input.statusId;
+      rank = await nextRankInColumn(
+        tx,
+        ctx.workspace.id,
+        existing.projectId,
+        input.statusId,
+      );
+    }
+
+    const [updated] = await tx
+      .update(task)
+      .set({
+        ...(input.title !== undefined ? { title: input.title } : {}),
+        ...(input.description !== undefined
+          ? { description: input.description }
+          : {}),
+        ...(input.taskTypeId !== undefined
+          ? { taskTypeId: input.taskTypeId }
+          : {}),
+        ...(input.assigneeId !== undefined
+          ? { assigneeId: input.assigneeId }
+          : {}),
+        ...(input.deadline !== undefined ? { deadline: input.deadline } : {}),
+        statusId,
+        rank,
+        updatedAt: new Date(),
+      })
+      .where(eq(task.id, input.taskId))
+      .returning();
+
+    return updated;
+  });
+}
+
+export type MoveTaskInput = {
+  taskId: string;
+  statusId: string;
+  /** The task that should immediately precede the moved task. */
+  beforeTaskId?: string | null;
+  /** The task that should immediately follow the moved task. */
+  afterTaskId?: string | null;
+};
+
+export async function moveTask(
+  ctx: MembershipContext,
+  input: MoveTaskInput,
+): Promise<Task> {
+  return withTenant(tenantScope(ctx), async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(task)
+      .where(
+        and(eq(task.id, input.taskId), eq(task.workspaceId, ctx.workspace.id)),
+      )
+      .limit(1);
+
+    if (!existing) throw new Error("Task not found");
+
+    await assertStatusInProject(
+      tx,
+      ctx.workspace.id,
+      existing.projectId,
+      input.statusId,
+    );
+
+    const siblings = await tx
+      .select({ id: task.id, rank: task.rank })
+      .from(task)
+      .where(
+        and(
+          eq(task.workspaceId, ctx.workspace.id),
+          eq(task.projectId, existing.projectId),
+          eq(task.statusId, input.statusId),
+          isNull(task.deletedAt),
+          sql`${task.id} <> ${input.taskId}`,
+        ),
+      )
+      .orderBy(asc(task.rank));
+
+    let beforeRank: number | null = null;
+    let afterRank: number | null = null;
+
+    if (input.beforeTaskId) {
+      beforeRank =
+        siblings.find((s) => s.id === input.beforeTaskId)?.rank ?? null;
+    } else if (input.afterTaskId) {
+      const index = siblings.findIndex((s) => s.id === input.afterTaskId);
+      beforeRank = index > 0 ? siblings[index - 1].rank : null;
+    }
+
+    if (input.afterTaskId) {
+      afterRank =
+        siblings.find((s) => s.id === input.afterTaskId)?.rank ?? null;
+    } else if (input.beforeTaskId) {
+      const index = siblings.findIndex((s) => s.id === input.beforeTaskId);
+      afterRank =
+        index >= 0 && index < siblings.length - 1
+          ? siblings[index + 1].rank
+          : null;
+    }
+
+    if (beforeRank === null && afterRank === null && siblings.length > 0) {
+      // Placed at the very end of a non-empty column.
+      beforeRank = siblings[siblings.length - 1].rank;
+    }
+
+    if (
+      beforeRank !== null &&
+      afterRank !== null &&
+      afterRank - beforeRank < 1e-6
+    ) {
+      const ranks = ranksByPosition(siblings.map((s) => s.id));
+      for (const [id, rank] of ranks) {
+        await tx.update(task).set({ rank }).where(eq(task.id, id));
+      }
+      beforeRank =
+        input.beforeTaskId !== null && input.beforeTaskId !== undefined
+          ? (ranks.get(input.beforeTaskId) ?? beforeRank)
+          : beforeRank;
+      afterRank =
+        input.afterTaskId !== null && input.afterTaskId !== undefined
+          ? (ranks.get(input.afterTaskId) ?? afterRank)
+          : afterRank;
+    }
+
+    const rank = rankBetween(beforeRank, afterRank);
+
+    const [updated] = await tx
+      .update(task)
+      .set({ statusId: input.statusId, rank, updatedAt: new Date() })
+      .where(eq(task.id, input.taskId))
+      .returning();
+
+    return updated;
+  });
+}
+
+export async function deleteTask(
+  ctx: MembershipContext,
+  taskId: string,
+): Promise<void> {
+  await withTenant(tenantScope(ctx), (tx) =>
+    tx
+      .update(task)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(task.id, taskId), eq(task.workspaceId, ctx.workspace.id))),
+  );
+}
+
+/* ── task detail ──────────────────────────────────────────────────────────── */
+
+export type TaskDetail = {
+  task: Task;
+  taskType: { id: string; name: string; color: string } | null;
+  assignee: {
+    id: string;
+    name: string;
+    email: string;
+    image: string | null;
+  } | null;
+  status: { id: string; name: string; color: string; category: string } | null;
+  project: { id: string; name: string } | null;
+  attachments: {
+    id: string;
+    filename: string;
+    contentType: string;
+    sizeBytes: number;
+    createdAt: Date;
+  }[];
+  links: {
+    id: string;
+    linkType: TaskLinkType;
+    direction: "outgoing" | "incoming";
+    task: { id: string; title: string; statusId: string };
+  }[];
+};
+
+export async function getTaskDetail(
+  ctx: MembershipContext,
+  taskId: string,
+): Promise<TaskDetail | null> {
+  return withTenant(tenantScope(ctx), async (tx) => {
+    const rows = await tx
+      .select({
+        task,
+        taskTypeName: taskType.name,
+        taskTypeColor: taskType.color,
+        taskTypeId: taskType.id,
+        assigneeName: user.name,
+        assigneeEmail: user.email,
+        assigneeImage: user.image,
+        assigneeId: user.id,
+        statusName: status.name,
+        statusColor: status.color,
+        statusCategory: status.category,
+        statusId: status.id,
+        projectName: project.name,
+      })
+      .from(task)
+      .leftJoin(taskType, eq(taskType.id, task.taskTypeId))
+      .leftJoin(user, eq(user.id, task.assigneeId))
+      .leftJoin(status, eq(status.id, task.statusId))
+      .leftJoin(project, eq(project.id, task.projectId))
+      .where(and(eq(task.id, taskId), eq(task.workspaceId, ctx.workspace.id)))
+      .limit(1);
+
+    const row = rows[0];
+    if (!row || row.task.deletedAt) return null;
+
+    const attachments = await tx
+      .select({
+        id: attachment.id,
+        filename: attachment.filename,
+        contentType: attachment.contentType,
+        sizeBytes: attachment.sizeBytes,
+        createdAt: attachment.createdAt,
+      })
+      .from(attachment)
+      .where(
+        and(
+          eq(attachment.taskId, taskId),
+          eq(attachment.workspaceId, ctx.workspace.id),
+          isNull(attachment.deletedAt),
+        ),
+      )
+      .orderBy(desc(attachment.createdAt));
+
+    const sourceTask = alias(task, "source_task");
+    const targetTask = alias(task, "target_task");
+
+    const linkRows = await tx
+      .select({
+        id: taskLink.id,
+        linkType: taskLink.linkType,
+        sourceTaskId: taskLink.sourceTaskId,
+        targetTaskId: taskLink.targetTaskId,
+        sourceTitle: sourceTask.title,
+        sourceStatusId: sourceTask.statusId,
+        targetTitle: targetTask.title,
+        targetStatusId: targetTask.statusId,
+      })
+      .from(taskLink)
+      .innerJoin(sourceTask, eq(sourceTask.id, taskLink.sourceTaskId))
+      .innerJoin(targetTask, eq(targetTask.id, taskLink.targetTaskId))
+      .where(
+        and(
+          eq(taskLink.workspaceId, ctx.workspace.id),
+          or(
+            eq(taskLink.sourceTaskId, taskId),
+            eq(taskLink.targetTaskId, taskId),
+          ),
+        ),
+      );
+
+    const links = linkRows.map((link) => {
+      const outgoing = link.sourceTaskId === taskId;
+      return {
+        id: link.id,
+        linkType: link.linkType,
+        direction: outgoing ? ("outgoing" as const) : ("incoming" as const),
+        task: {
+          id: outgoing ? link.targetTaskId : link.sourceTaskId,
+          title: outgoing ? link.targetTitle : link.sourceTitle,
+          statusId: outgoing ? link.targetStatusId : link.sourceStatusId,
+        },
+      };
+    });
+
+    return {
+      task: row.task,
+      taskType: row.taskTypeId
+        ? {
+            id: row.taskTypeId,
+            name: row.taskTypeName ?? "",
+            color: row.taskTypeColor ?? "#64748b",
+          }
+        : null,
+      assignee: row.assigneeId
+        ? {
+            id: row.assigneeId,
+            name: row.assigneeName ?? "",
+            email: row.assigneeEmail ?? "",
+            image: row.assigneeImage,
+          }
+        : null,
+      status: row.statusId
+        ? {
+            id: row.statusId,
+            name: row.statusName ?? "",
+            color: row.statusColor ?? "#64748b",
+            category: row.statusCategory ?? "todo",
+          }
+        : null,
+      project: row.task.projectId
+        ? { id: row.task.projectId, name: row.projectName ?? "" }
+        : null,
+      attachments,
+      links,
+    };
+  });
+}
+
+/** Lightweight search used by the task-link picker. */
+export async function searchTasks(
+  ctx: MembershipContext,
+  term: string,
+  excludeTaskId: string,
+): Promise<{ id: string; title: string; projectId: string }[]> {
+  return withTenant(tenantScope(ctx), (tx) =>
+    tx
+      .select({ id: task.id, title: task.title, projectId: task.projectId })
+      .from(task)
+      .where(
+        and(
+          eq(task.workspaceId, ctx.workspace.id),
+          isNull(task.deletedAt),
+          sql`${task.id} <> ${excludeTaskId}`,
+          term
+            ? sql`${task.title} ilike ${"%" + term.replace(/[%_]/g, "") + "%"}`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(task.updatedAt))
+      .limit(20),
+  );
+}
+
+/* ── task links ───────────────────────────────────────────────────────────── */
+
+export async function createTaskLink(
+  ctx: MembershipContext,
+  input: {
+    sourceTaskId: string;
+    targetTaskId: string;
+    linkType: TaskLinkType;
+  },
+): Promise<void> {
+  if (input.sourceTaskId === input.targetTaskId) {
+    throw new Error("A task cannot link to itself.");
+  }
+
+  await withTenant(tenantScope(ctx), async (tx) => {
+    const found = await tx
+      .select({ id: task.id })
+      .from(task)
+      .where(
+        and(
+          eq(task.workspaceId, ctx.workspace.id),
+          inArray(task.id, [input.sourceTaskId, input.targetTaskId]),
+        ),
+      );
+    if (found.length !== 2) throw new Error("Task not found in workspace");
+
+    await tx
+      .insert(taskLink)
+      .values({
+        workspaceId: ctx.workspace.id,
+        sourceTaskId: input.sourceTaskId,
+        targetTaskId: input.targetTaskId,
+        linkType: input.linkType,
+        createdBy: ctx.user.id,
+      })
+      .onConflictDoNothing();
+  });
+}
+
+export async function deleteTaskLink(
+  ctx: MembershipContext,
+  linkId: string,
+): Promise<void> {
+  await withTenant(tenantScope(ctx), (tx) =>
+    tx
+      .delete(taskLink)
+      .where(
+        and(
+          eq(taskLink.id, linkId),
+          eq(taskLink.workspaceId, ctx.workspace.id),
+        ),
+      ),
+  );
+}
+
+export async function countOverdueTasks(
+  ctx: MembershipContext,
+): Promise<number> {
+  const rows = await withTenant(tenantScope(ctx), (tx) =>
+    tx
+      .select({ total: sql<number>`count(*)` })
+      .from(task)
+      .innerJoin(status, eq(status.id, task.statusId))
+      .where(
+        and(
+          eq(task.workspaceId, ctx.workspace.id),
+          isNull(task.deletedAt),
+          isNotNull(task.deadline),
+          sql`${task.deadline} < now()`,
+          sql`${status.category} <> 'done'`,
+        ),
+      ),
+  );
+  return Number(rows[0]?.total ?? 0);
+}

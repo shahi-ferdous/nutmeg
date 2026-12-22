@@ -32,6 +32,19 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# local tooling / assistant files
+.commandcode/
+
+# release artifacts
+/dist/
+/website/node_modules/
+/website/dist/
+/website/.astro/
+
+# drizzle
+/drizzle/meta/_journal.json.bak
 
 # vercel
 .vercel
