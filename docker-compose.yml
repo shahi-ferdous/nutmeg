@@ -22,8 +22,7 @@ services:
       - "5432"
 
   app:
-    build:
-      context: .
+    image: ghcr.io/shahi-ferdous/nutmeg:${NUTMEG_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       db:
@@ -61,9 +60,7 @@ services:
   #   docker compose run --rm --entrypoint "" migrate \
   #     pnpm exec tsx scripts/admin.ts grant you@example.com
   migrate:
-    build:
-      context: .
-      target: migrator
+    image: ghcr.io/shahi-ferdous/nutmeg-migrate:${NUTMEG_VERSION:-latest}
     depends_on:
       db:
         condition: service_healthy

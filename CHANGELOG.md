@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2
+
+- Prebuilt multi-arch (amd64/arm64) Docker images are published to GHCR with every release. Installs and upgrades now pull images instead of building on your server: faster, and no 2 GB build RAM needed.
+- New `scripts/update.sh`: backs up the database, verifies the release checksum, updates the files and restarts. `./scripts/update.sh --check` only reports whether an update exists.
+- `docker-compose.build.yml` builds from source for contributors.
+
+**Upgrading from 0.1.1 or earlier (one time):** extract this release over your install folder, then run `docker compose up -d`. From here on, use `./scripts/update.sh`.
+
 ## 0.1.1
 
 - New Nutmeg logo and favicon throughout the app.

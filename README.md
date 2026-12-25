@@ -17,12 +17,17 @@ tar -xzf nutmeg-*.tar.gz && cd nutmeg-*
 ```
 
 The script asks for your domain (or uses plain HTTP), generates every secret,
-writes `.env`, then builds and starts Postgres, the app and Caddy (automatic
+writes `.env`, then pulls and starts Postgres, the app and Caddy (automatic
 HTTPS). Open the URL it prints and create your account.
 
 - **Domain + HTTPS:** point an `A` record at the server and open ports 80/443.
-- **Upgrade:** extract the new release over the folder (keep `.env`), then
-  `docker compose up -d --build`. Migrations run automatically.
+- **Upgrade:** run `./scripts/update.sh`. It backs up the database, verifies
+  the release checksum, updates the files and pulls the matching prebuilt
+  image. `./scripts/update.sh --check` only reports whether an update exists.
+  Migrations run automatically. (Upgrading from 0.1.1 or earlier: extract the
+  new release over the folder once and run `docker compose up -d`.)
+- **Build from source** instead of pulling images:
+  `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 - **Back up:** a nightly `pg_dump` lands in the `backups` volume; copy it
   off-box. Attachments live in your object storage, not in Postgres.
 

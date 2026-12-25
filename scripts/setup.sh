@@ -59,8 +59,13 @@ set_var BETTER_AUTH_URL "$APP_URL"
 set_var NEXT_PUBLIC_APP_URL "$APP_URL"
 
 echo
-echo "Created .env with generated secrets. Building and starting Nutmeg..."
-docker compose up -d --build
+echo "Created .env with generated secrets. Starting Nutmeg..."
+if docker compose pull; then
+  docker compose up -d
+else
+  echo "Could not pull prebuilt images; building from source instead (slower)."
+  docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+fi
 
 echo
 echo "Nutmeg is starting at: $APP_URL"
