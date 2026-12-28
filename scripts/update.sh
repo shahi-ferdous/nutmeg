@@ -112,7 +112,7 @@ main() {
   NUTMEG_VERSION="$TARGET"
   export NUTMEG_VERSION
   echo "Pulling images ..."
-  docker compose pull
+  if [ -t 1 ]; then docker compose pull; else docker compose pull --quiet; fi
   echo "Restarting ..."
   docker compose up -d --remove-orphans
   docker image prune -f >/dev/null 2>&1 || true

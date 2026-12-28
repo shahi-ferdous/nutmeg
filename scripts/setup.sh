@@ -87,7 +87,7 @@ set_var NEXT_PUBLIC_APP_URL "$APP_URL"
 
 echo
 echo "Created .env with generated secrets. Starting Nutmeg..."
-if docker compose pull; then
+if { [ -t 1 ] && docker compose pull; } || { [ ! -t 1 ] && docker compose pull --quiet; }; then
   docker compose up -d
 else
   echo "Could not pull prebuilt images; building from source instead (slower)."
