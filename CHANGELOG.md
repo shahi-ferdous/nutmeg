@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+- `setup.sh` and `update.sh` no longer flood non-interactive output with image-pull progress.
+- Install guide: troubleshooting entries for harmless migrate notices, scanner noise in the app log, and busy ports 80/443.
+
 ## 0.1.3
 
 - Install behind an existing web server (nginx, Apache, Traefik...): `setup.sh` detects busy ports 80/443, offers proxy mode and prints a ready-made nginx config, including an IP-restricted `/admin`. See `docker-compose.proxy.yml`.

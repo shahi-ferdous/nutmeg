@@ -1,6 +1,6 @@
 // Update OWNER once the public repository exists.
 export const REPO = "https://github.com/shahi-ferdous/nutmeg";
 export const RELEASES = `${REPO}/releases/latest`;
-export const VERSION = "0.1.3";
+export const VERSION = "0.1.4";
 export const SUPPORT = "https://ferdoused.gumroad.com/coffee";
 export const SITE = "https://nutmeg.remotely.life";

@@ -4,7 +4,7 @@ import { RELEASES } from "../config";
 const c = {
   docker: `curl -fsSL https://get.docker.com | sh
 docker compose version`,
-  extract: `VERSION=0.1.3   # use the latest version from the releases page
+  extract: `VERSION=0.1.4   # use the latest version from the releases page
 curl -fsSLO https://github.com/shahi-ferdous/nutmeg/releases/download/v$VERSION/nutmeg-$VERSION.tar.gz
 curl -fsSLO https://github.com/shahi-ferdous/nutmeg/releases/download/v$VERSION/nutmeg-$VERSION.tar.gz.sha256
 sha256sum -c nutmeg-$VERSION.tar.gz.sha256   # should print: OK
