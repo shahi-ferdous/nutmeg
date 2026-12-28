@@ -20,7 +20,7 @@ mkdir -p "$STAGE"
 
 for path in \
   src public drizzle scripts \
-  Dockerfile docker-compose.yml docker-compose.build.yml Caddyfile .dockerignore \
+  Dockerfile docker-compose.yml docker-compose.build.yml docker-compose.proxy.yml Caddyfile .dockerignore \
   .env.example package.json pnpm-lock.yaml pnpm-workspace.yaml \
   next.config.ts tsconfig.json postcss.config.mjs eslint.config.mjs \
   drizzle.config.ts components.json \

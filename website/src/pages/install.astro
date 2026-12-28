@@ -4,8 +4,39 @@ import { RELEASES } from "../config";
 const c = {
   docker: `curl -fsSL https://get.docker.com | sh
 docker compose version`,
-  extract: `tar -xzf nutmeg-*.tar.gz
-cd nutmeg-*`,
+  extract: `VERSION=0.1.3   # use the latest version from the releases page
+curl -fsSLO https://github.com/shahi-ferdous/nutmeg/releases/download/v$VERSION/nutmeg-$VERSION.tar.gz
+curl -fsSLO https://github.com/shahi-ferdous/nutmeg/releases/download/v$VERSION/nutmeg-$VERSION.tar.gz.sha256
+sha256sum -c nutmeg-$VERSION.tar.gz.sha256   # should print: OK
+tar -xzf nutmeg-$VERSION.tar.gz
+cd nutmeg-$VERSION`,
+  proxy: `server {
+    server_name tasks.example.com;
+    client_max_body_size 25m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # Operator panel: only your own IP (the bundled Caddy does this for you).
+    location /admin {
+        allow 127.0.0.1;
+        allow YOUR.IP.ADDRESS;
+        deny all;
+        error_page 403 =404 @hidden;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+    location @hidden { return 404; }
+}`,
+  certbot: `sudo ln -s /etc/nginx/sites-available/nutmeg /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d tasks.example.com`,
   setup: `./scripts/setup.sh`,
   logs: `docker compose ps
 docker compose logs -f app`,
@@ -89,7 +120,7 @@ docker compose down -v     # DELETE all data too`,
 <pre><code>{c.docker}</code></pre>
 
     <h2 id="download">2. Download and extract</h2>
-    <p>Download <code>nutmeg-x.y.z.tar.gz</code> from the <a href={RELEASES}>latest release</a> onto your server (for example with <code>curl -LO</code> or <code>wget</code>), then:</p>
+    <p>Find the newest version on the <a href={RELEASES}>releases page</a>, set <code>VERSION</code> below, and run these on your server. They download the archive, check it against its published checksum, and extract it:</p>
 <pre><code>{c.extract}</code></pre>
 
     <h2 id="domain">3. Point your domain (optional)</h2>
@@ -99,6 +130,30 @@ docker compose down -v     # DELETE all data too`,
 <pre><code>{c.setup}</code></pre>
     <p>It asks for your domain (press Enter to use plain HTTP on this machine), creates <code>.env</code> with freshly generated passwords and secrets, pulls the prebuilt images and starts everything. Database migrations run automatically before the app starts. The first start takes a minute or two.</p>
 <pre><code>{c.logs}</code></pre>
+
+    <h3 id="existing-proxy">Already running a web server or control panel?</h3>
+    <p>If ports 80/443 are taken (nginx, Apache, CloudPanel, Traefik and so on), the bundled Caddy can't start. <code>setup.sh</code> notices this and offers to run Nutmeg behind your existing server: the app listens only on <code>127.0.0.1:3000</code> (or the next free port, which it prints) and Caddy is not started. Your server then handles the domain and HTTPS.</p>
+
+    <h4>CloudPanel</h4>
+    <ol>
+      <li>Sites → <em>Add Site</em> → <em>Create a Reverse Proxy</em>. Enter your domain and set the URL to <code>http://127.0.0.1:3000</code> (use the port <code>setup.sh</code> printed).</li>
+      <li>Open the site → <em>SSL/TLS</em> → <em>New Let's Encrypt Certificate</em>. The domain must resolve to the server, and with Cloudflare the record must be <em>DNS only</em> (grey cloud) while it is issued.</li>
+    </ol>
+    <p>Don't edit files under <code>/etc/nginx</code> by hand on CloudPanel; it regenerates them.</p>
+
+    <h4>Plain nginx</h4>
+    <p>Save this as <code>/etc/nginx/sites-available/nutmeg</code> (replace the domain and <code>YOUR.IP.ADDRESS</code>), enable it and get a certificate:</p>
+<pre><code>{c.proxy}</code></pre>
+<pre><code>{c.certbot}</code></pre>
+
+    <h4>Cloudflare in front</h4>
+    <ul>
+      <li>Once the certificate is issued you can turn the orange cloud back on. Set SSL/TLS mode to <em>Full (strict)</em>.</li>
+      <li>Behind Cloudflare, your proxy sees Cloudflare's addresses, not visitors', so an IP rule in your proxy won't match your own IP unless it is configured to trust Cloudflare's real-IP header.</li>
+    </ul>
+
+    <h4>Protect the operator panel</h4>
+    <p>The bundled Caddy restricts <code>/admin</code> to <code>ADMIN_ALLOWED_IPS</code>. Behind your own proxy that setting has no effect, so restrict it there. The panel also requires two-factor sign-in, but an IP restriction is a good second layer. On Cloudflare, the simplest way is a WAF custom rule: <em>Security → WAF → Custom rules</em>, expression <code>(http.host eq "tasks.example.com" and starts_with(http.request.uri.path, "/admin") and not ip.src eq YOUR.IP.ADDRESS)</code>, action <em>Block</em>.</p>
 
     <h2 id="first-account">5. Create your account</h2>
     <p>Open your URL and sign up. You'll be asked to create your first workspace. Invite teammates from <em>Settings → Members</em> with an invite link.</p>

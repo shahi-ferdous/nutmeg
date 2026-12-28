@@ -1,0 +1,14 @@
+# Run Nutmeg behind a reverse proxy you already have (nginx, Traefik, Caddy...)
+# instead of the bundled Caddy. The app listens on 127.0.0.1 only; your proxy
+# terminates HTTPS and forwards to it.
+#
+# setup.sh enables this automatically when ports 80/443 are taken, by setting
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml
+#   APP_PORT=3000
+# in .env. Every `docker compose` command (and update.sh) then picks it up.
+services:
+  app:
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+  caddy:
+    profiles: ["bundled-caddy"]

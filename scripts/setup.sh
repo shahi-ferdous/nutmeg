@@ -49,8 +49,35 @@ set_var() {
   sed -i.bak "s|^$1=.*|$1=\"$2\"|" .env && rm -f .env.bak
 }
 
+port_in_use() { command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | grep -q ":$1 "; }
+
+# If something else already serves 80/443 (nginx, Apache, another stack), the
+# bundled Caddy cannot start. Offer to run behind that server instead.
+BEHIND_PROXY=0
+APP_PORT=3000
+if port_in_use 80 || port_in_use 443; then
+  echo
+  echo "Ports 80/443 are already in use on this machine (another web server?)."
+  echo "Nutmeg can run behind it: the app listens on 127.0.0.1 only and your"
+  echo "existing server handles HTTPS and forwards to it."
+  printf "Run behind your existing web server? [Y/n] "
+  read -r PROXY_ANSWER
+  case "$PROXY_ANSWER" in n|N|no|NO) ;; *) BEHIND_PROXY=1 ;; esac
+  if [ "$BEHIND_PROXY" = 1 ]; then
+    while port_in_use "$APP_PORT"; do APP_PORT=$((APP_PORT + 1)); done
+  fi
+fi
+
 cp .env.example .env
 chmod 600 .env
+if [ "$BEHIND_PROXY" = 1 ]; then
+  {
+    echo
+    echo "# Run behind an existing reverse proxy (see docker-compose.proxy.yml)"
+    echo "COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml"
+    echo "APP_PORT=$APP_PORT"
+  } >> .env
+fi
 set_var DOMAIN "$DOMAIN_VALUE"
 set_var POSTGRES_PASSWORD "$(rand)"
 set_var APP_DB_PASSWORD "$(rand)"
@@ -69,6 +96,41 @@ fi
 
 echo
 echo "Nutmeg is starting at: $APP_URL"
+if [ "$BEHIND_PROXY" = 1 ]; then
+  echo
+  echo "It is listening on http://127.0.0.1:$APP_PORT. Point your web server at it,"
+  echo "(CloudPanel: add a Reverse Proxy site pointing at that URL.) For plain"
+  echo "nginx, add this server block and get a certificate with certbot:"
+  echo
+  cat <<NGINX
+  server {
+    server_name ${DOMAIN_VALUE:-your.domain};
+    client_max_body_size 25m;
+
+    location / {
+      proxy_pass http://127.0.0.1:$APP_PORT;
+      proxy_set_header Host \$host;
+      proxy_set_header X-Forwarded-Proto \$scheme;
+      proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    }
+
+    # Operator panel: only your own IP (the bundled Caddy does this for you).
+    # Behind Cloudflare, restrict /admin with a Cloudflare WAF rule instead.
+    location /admin {
+      allow 127.0.0.1;
+      allow YOUR.IP.ADDRESS;
+      deny all;
+      error_page 403 =404 @hidden;
+      proxy_pass http://127.0.0.1:$APP_PORT;
+      proxy_set_header Host \$host;
+      proxy_set_header X-Forwarded-Proto \$scheme;
+      proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    }
+    location @hidden { return 404; }
+  }
+NGINX
+  echo
+fi
 echo "Next steps:"
 echo "  1. Open $APP_URL and create your account."
 echo "  2. Optional: edit .env to add file storage, email and OAuth, then run"

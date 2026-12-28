@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- Install behind an existing web server (nginx, Apache, Traefik...): `setup.sh` detects busy ports 80/443, offers proxy mode and prints a ready-made nginx config, including an IP-restricted `/admin`. See `docker-compose.proxy.yml`.
+- Install guide: exact download and checksum commands.
+
 ## 0.1.2
 
 - Prebuilt multi-arch (amd64/arm64) Docker images are published to GHCR with every release. Installs and upgrades now pull images instead of building on your server: faster, and no 2 GB build RAM needed.
