@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.1
 
 - **Fixed: people who used an invite link ended up in a workspace of their own.** Opening an invite while signed out now takes you to *Create account* (or *Sign in*) and then straight back to the invitation, where you join the workspace. Nothing is created for you first.
 - **Only admins can create workspaces.** Someone invited as a *Member* joins that workspace and doesn't get the create-workspace option (the page and the action both refuse). Someone invited as an *Admin* can create their own afterwards. A brand-new sign-up with no invitation can still create their first workspace.
