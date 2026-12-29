@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" font-family="Poppins,'Helvetica Neue',Arial,sans-serif">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#8a4b24"/></marker>
+<filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#5a2f14" flood-opacity=".16"/></filter>
+</defs>
+<rect width="1400" height="900" fill="#fffaf5"/>
+<rect width="1400" height="900" fill="#f8ecdf" opacity=".5"/>
+<text x="700" y="90" font-size="42" font-weight="700" fill="#2a1d14" text-anchor="middle">Where do uploaded files live?</text>
+<text x="700" y="135" font-size="23" font-weight="400" fill="#6f5f53" text-anchor="middle">Pick one in the operator panel under Storage. You can switch later.</text>
+<rect x="500" y="240" width="400" height="170" rx="22" fill="#fff" stroke="#e5d3c0" stroke-width="2" filter="url(#sh)"/>
+<g transform="translate(580 325) scale(1.2)"><path d="M-30-40c-14 7-23 20-23 36 0 14 7 26 18 33-6-10-7-21-3-33 3-10 6-19 8-36z" fill="#d3472b"/><path d="M30-40c14 7 23 20 23 36 0 14-7 26-18 33 6-10 7-21 3-33-3-10-6-19-8-36z" fill="#d3472b"/><ellipse cx="0" cy="0" rx="32" ry="40" fill="#9a5628"/><ellipse cx="-11" cy="-14" rx="7" ry="13" fill="#fff" opacity=".22" transform="rotate(-18 -11 -14)"/></g>
+<text x="750" y="320" font-size="36" font-weight="700" fill="#2a1d14" text-anchor="middle">Nutmeg</text>
+<text x="750" y="358" font-size="21" font-weight="400" fill="#6f5f53" text-anchor="middle">pasted screenshots</text>
+<path d="M600 420 Q460 450 330 520" fill="none" stroke="#8a4b24" stroke-width="5" stroke-linecap="round" marker-end="url(#ar)"/>
+<path d="M800 420 Q940 450 1070 520" fill="none" stroke="#8a4b24" stroke-width="5" stroke-linecap="round" marker-end="url(#ar)"/>
+<rect x="60" y="530" width="540" height="290" rx="22" fill="#fff" stroke="#e5d3c0" stroke-width="2" filter="url(#sh)"/>
+<path d="M100 584a8 8 0 0 1 8-8h26l10 12h40a8 8 0 0 1 8 8v52a8 8 0 0 1-8 8H108a8 8 0 0 1-8-8z" fill="#e9b97f" stroke="#8a4b24" stroke-width="3"/>
+<text x="250" y="620" font-size="32" font-weight="700" fill="#8a4b24" text-anchor="start">This server's disk</text>
+<text x="250" y="658" font-size="22" font-weight="400" fill="#6f5f53" text-anchor="start">Simplest: no extra account</text>
+<rect x="100" y="700" width="440" height="56" rx="14" fill="#2a1d14"/><text x="120" y="737" font-size="22" fill="#f6e9dc" font-family="Menlo,monospace">~/nutmeg/uploads/</text><text x="330" y="782" font-size="19" font-weight="400" fill="#6f5f53" text-anchor="middle">Folder shown in the panel: browse or delete it</text>
+<text x="330" y="804" font-size="19" font-weight="400" fill="#6f5f53" text-anchor="middle">from the terminal.</text>
+<rect x="800" y="530" width="540" height="290" rx="22" fill="#fff" stroke="#e5d3c0" stroke-width="2" filter="url(#sh)"/>
+<path d="M840 670a30 30 0 0 1 6-59a42 42 0 0 1 80-6a34 34 0 0 1 8 65z" fill="#fff" stroke="#8a4b24" stroke-width="4"/>
+<text x="990" y="620" font-size="30" font-weight="700" fill="#8a4b24" text-anchor="start">S3-compatible bucket</text>
+<text x="990" y="658" font-size="22" font-weight="400" fill="#6f5f53" text-anchor="start">R2, AWS S3, MinIO, B2</text>
+<rect x="850" y="720" width="200" height="40" rx="20" fill="#f3dcc6"/><text x="950.0" y="747" font-size="20" font-weight="600" fill="#8a4b24" text-anchor="middle">Private bucket</text>
+<rect x="1070" y="720" width="220" height="40" rx="20" fill="#f3dcc6"/><text x="1180.0" y="747" font-size="20" font-weight="600" fill="#8a4b24" text-anchor="middle">Encrypted key</text>
+</svg>

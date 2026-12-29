@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" font-family="Poppins,'Helvetica Neue',Arial,sans-serif">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#8a4b24"/></marker>
+<filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#5a2f14" flood-opacity=".16"/></filter>
+</defs>
+<rect width="1400" height="900" fill="#fffaf5"/>
+<rect width="1400" height="900" fill="#f8ecdf" opacity=".5"/>
+<text x="700" y="85" font-size="42" font-weight="700" fill="#2a1d14" text-anchor="middle">Database backups, one click</text>
+<text x="700" y="130" font-size="23" font-weight="400" fill="#6f5f53" text-anchor="middle">Files and settings are yours to copy. The panel backs up the database only.</text>
+<rect x="50" y="250" width="250" height="300" rx="22" fill="#fff" stroke="#e5d3c0" stroke-width="2" filter="url(#sh)"/>
+<path d="M120.0 305v90c0 14 25 24 55.0 24s55.0-10 55.0-24v-90" fill="#fff" stroke="#8a4b24" stroke-width="4"/><ellipse cx="175" cy="305" rx="55.0" ry="20" fill="#f3dcc6" stroke="#8a4b24" stroke-width="4"/><path d="M120.0 345c0 14 25 24 55.0 24s55.0-10 55.0-24M120.0 380c0 14 25 24 55.0 24s55.0-10 55.0-24" fill="none" stroke="#8a4b24" stroke-width="3"/>
+<text x="175" y="470" font-size="30" font-weight="700" fill="#2a1d14" text-anchor="middle">Database</text>
+<text x="175" y="505" font-size="21" font-weight="400" fill="#6f5f53" text-anchor="middle">PostgreSQL</text>
+<path d="M310 400 L470 400" fill="none" stroke="#8a4b24" stroke-width="5" stroke-linecap="round" marker-end="url(#ar)"/>
+<rect x="480" y="250" width="320" height="300" rx="22" fill="#fff" stroke="#e5d3c0" stroke-width="2" filter="url(#sh)"/>
+<text x="640" y="320" font-size="30" font-weight="700" fill="#2a1d14" text-anchor="middle">Backup service</text>
+<text x="640" y="358" font-size="21" font-weight="400" fill="#6f5f53" text-anchor="middle">runs on its own</text>
+<rect x="535" y="390" width="210" height="40" rx="20" fill="#f3dcc6"/><text x="640.0" y="417" font-size="18" font-weight="600" fill="#8a4b24" text-anchor="middle">Take a backup now</text>
+<rect x="535" y="445" width="210" height="40" rx="20" fill="#f8ecdf"/><text x="640.0" y="472" font-size="18" font-weight="600" fill="#2a1d14" text-anchor="middle">Nightly, kept 14 days</text>
+<path d="M810 400 L950 400" fill="none" stroke="#8a4b24" stroke-width="5" stroke-linecap="round" marker-end="url(#ar)"/>
+<rect x="960" y="230" width="390" height="340" rx="22" fill="#fff" stroke="#e5d3c0" stroke-width="2" filter="url(#sh)"/>
+<text x="1155" y="285" font-size="28" font-weight="700" fill="#2a1d14" text-anchor="middle">Backups folder</text>
+<rect x="985" y="315" width="340" height="62" rx="12" fill="#f8ecdf"/><text x="1000" y="353" font-size="19" fill="#2a1d14" font-family="Menlo,monospace">nutmeg-manual-….sql.gz</text><rect x="985" y="393" width="340" height="62" rx="12" fill="#f8ecdf"/><text x="1000" y="431" font-size="19" fill="#2a1d14" font-family="Menlo,monospace">nutmeg-20261229-….sql.gz</text><rect x="985" y="471" width="340" height="62" rx="12" fill="#f8ecdf"/><text x="1000" y="509" font-size="19" fill="#2a1d14" font-family="Menlo,monospace">nutmeg-20261228-….sql.gz</text><text x="1155" y="550" font-size="20" font-weight="400" fill="#6f5f53" text-anchor="middle">Download or delete in the panel</text>
+<path d="M1155 585 L1155 650" fill="none" stroke="#8a4b24" stroke-width="5" stroke-linecap="round" marker-end="url(#ar)"/>
+<rect x="960" y="660" width="390" height="160" rx="22" fill="#e3f4e8" stroke="#9ed3b2" stroke-width="2" filter="url(#sh)"/>
+<text x="1155" y="715" font-size="28" font-weight="700" fill="#1f7a45" text-anchor="middle">Your computer or</text>
+<text x="1155" y="751" font-size="28" font-weight="700" fill="#1f7a45" text-anchor="middle">another server</text>
+<text x="1155" y="792" font-size="20" font-weight="400" fill="#6f5f53" text-anchor="middle">keep one copy off-site</text>
+<rect x="50" y="640" width="720" height="180" rx="22" fill="#fffaf5" stroke="#8a4b24" stroke-width="2" stroke-dasharray="10 8" filter="url(#sh)"/>
+<text x="410" y="690" font-size="28" font-weight="700" fill="#8a4b24" text-anchor="middle">Copy these yourself</text>
+<path d="M80 729a8 8 0 0 1 8-8h26l10 12h40a8 8 0 0 1 8 8v52a8 8 0 0 1-8 8H88a8 8 0 0 1-8-8z" fill="#e9b97f" stroke="#8a4b24" stroke-width="3"/>
+<text x="205" y="750" font-size="24" font-weight="600" fill="#2a1d14" text-anchor="start">uploads/ folder</text>
+<text x="205" y="780" font-size="20" font-weight="400" fill="#6f5f53" text-anchor="start">or your S3 bucket</text>
+<rect x="440" y="718" width="70" height="80" rx="10" fill="#fff" stroke="#8a4b24" stroke-width="3"/><text x="475" y="768" font-size="22" font-weight="700" fill="#8a4b24" text-anchor="middle">.env</text><text x="535" y="750" font-size="24" font-weight="600" fill="#2a1d14" text-anchor="start">your settings</text>
+<text x="535" y="780" font-size="20" font-weight="400" fill="#6f5f53" text-anchor="start">and secrets</text>
+</svg>

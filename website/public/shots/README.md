@@ -17,3 +17,5 @@ Use PNG, JPG or WebP; the file name (without extension) must match:
 Illustrations go in `public/illustrations/` (SVG, PNG or WebP): `cta` (1200 x 900, final call-to-action band).
 
 Real screenshots from a demo workspace are in place for hero-board, board, express-entry and task-comments. `cta.svg` is a drawn illustration; replace it with your own artwork any time.
+
+The `mcp`, `admin-storage`, `admin-backups` and `import` images are conceptual SVG diagrams (`<name>.svg`). Add a `<name>.png` of the real screen to replace one; a PNG, JPG or WebP wins over the SVG.
