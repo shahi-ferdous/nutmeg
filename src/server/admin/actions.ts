@@ -9,6 +9,7 @@ import { rateLimit } from "@/server/rate-limit";
 import { recordAdminAction } from "./audit";
 import { clearElevation, issueElevation } from "./elevation";
 import { requireElevatedAdmin, requirePlatformAdmin } from "./guard";
+import { deleteBackup, isBackupName, requestBackup } from "./backups";
 import {
   clearStorageConfig,
   saveStorageConfig,
@@ -227,6 +228,41 @@ export async function clearStorageConfigAction(): Promise<
       actorId: admin.id,
       action: "storage.config_clear",
       targetType: "storage",
+    });
+    return ok();
+  });
+}
+
+/* Backups ------------------------------------------------------------------ */
+
+export async function requestBackupAction(): Promise<ActionResult<undefined>> {
+  return runAction(async () => {
+    const admin = await requireElevatedAdmin();
+    if (!rateLimit(`admin-backup:${admin.id}`, 6, 60_000)) {
+      return fail("Too many requests. Please wait a minute.");
+    }
+    await requestBackup();
+    await recordAdminAction({
+      actorId: admin.id,
+      action: "backup.request",
+      targetType: "backup",
+    });
+    return ok();
+  });
+}
+
+export async function deleteBackupAction(input: {
+  name: string;
+}): Promise<ActionResult<undefined>> {
+  return runAction(async () => {
+    const admin = await requireElevatedAdmin();
+    if (!isBackupName(input.name)) return fail("Unknown backup.");
+    await deleteBackup(input.name);
+    await recordAdminAction({
+      actorId: admin.id,
+      action: "backup.delete",
+      targetType: "backup",
+      targetId: input.name,
     });
     return ok();
   });

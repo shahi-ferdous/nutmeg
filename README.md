@@ -471,6 +471,18 @@ Nothing is deleted, no storage is released, and the owner's account is untouched
 — they simply cannot open that workspace. Resuming restores everything exactly
 as it was. A reason can be recorded and is shown to the members.
 
+### Backups
+
+**Backups** (`/admin/backups`) lists the database dumps in the shared `backups`
+volume, takes one on demand, downloads and deletes them. The app asks by
+dropping a marker file; the `backup` service (the only holder of owner
+credentials) does the `pg_dump`. Daily dumps are pruned after
+`BACKUP_RETENTION_DAYS` (14); manual ones are kept until deleted. Downloads need
+the same elevation as the rest of the panel and are audit-logged. Files are
+deliberately not part of this: the page shows how to back up the uploads folder
+or bucket and the `.env`, and the exact restore commands. Docker installs only;
+on a manual install run `pg_dump --no-owner` yourself.
+
 ### Storage settings
 
 Files can live on **this server's disk** or in an S3-compatible bucket. Pick

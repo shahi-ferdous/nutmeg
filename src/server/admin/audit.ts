@@ -18,6 +18,9 @@ export type AdminAction =
   | "storage.self_test"
   | "storage.config_update"
   | "storage.config_clear"
+  | "backup.request"
+  | "backup.download"
+  | "backup.delete"
   | "admin.unlock";
 
 export async function recordAdminAction(input: {

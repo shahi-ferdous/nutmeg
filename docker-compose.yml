@@ -35,6 +35,7 @@ services:
       NODE_ENV: production
       # Used when you choose "This server's disk" for file storage. The host
       # folder is ./uploads next to this file (override with UPLOADS_DIR).
+      BACKUP_DIR: /backups
       LOCAL_STORAGE_DIR: /data/uploads
       LOCAL_STORAGE_HOST_PATH: ${UPLOADS_HOST_PATH:-}
       # The app connects as the restricted role so row-level security applies.
@@ -43,6 +44,9 @@ services:
       - .env
     volumes:
       - ${UPLOADS_DIR:-./uploads}:/data/uploads
+      # Database backups, for the admin panel to list, request and download.
+      # The app cannot take a dump itself: the backup service does.
+      - backups:/backups
     expose:
       - "3000"
 

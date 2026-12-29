@@ -56,6 +56,8 @@ const schema = z.object({
   LOCAL_STORAGE_DIR: z.string().default("./data/uploads"),
   /** The same folder as seen from the host's terminal. Display only. */
   LOCAL_STORAGE_HOST_PATH: optionalString,
+  /** Shared with the backup service (Docker installs). */
+  BACKUP_DIR: z.string().default("/backups"),
   MAX_UPLOAD_BYTES: z.coerce
     .number()
     .int()
