@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
+
 
 - **Database backups in the operator panel** (`/admin/backups`): take a backup on demand, see and download the daily ones, delete old ones, and read what else to back up (files, `.env`) and how to restore. The backup service does the dumping, so the web app never holds database-owner credentials. Backups now keep the app role's grants and row-level security, so a restore is complete. Files are not included.
 - **Store files on the server's own disk**: choose *This server's disk* in the operator panel's Storage page, no bucket needed. The page shows the folder and free space. Docker installs keep files in `./uploads` next to `docker-compose.yml`.
