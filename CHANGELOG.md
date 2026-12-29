@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 - **Profile page**: everyone can now change their display name and their password (user menu, bottom of the sidebar, *Profile*). Changing the password asks for the current one and can sign out your other devices. People who sign in with Google or GitHub only see their name, since they have no Nutmeg password. Email stays fixed.
 
