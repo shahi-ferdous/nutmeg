@@ -42,11 +42,14 @@ export function TaskComments({
   taskId,
   currentUserId,
   isAdmin,
+  onAttachmentsChanged,
 }: {
   slug: string;
   taskId: string;
   currentUserId: string;
   isAdmin: boolean;
+  /** Called after a screenshot is uploaded, so the panel can refresh its file list. */
+  onAttachmentsChanged?: () => void;
 }) {
   const [comments, setComments] = useState<CommentView[] | null>(null);
   const [draft, setDraft] = useState<RichTextDoc | null>(null);
@@ -94,8 +97,12 @@ export function TaskComments({
   }, [comments]);
 
   const upload = useCallback(
-    (file: File) => uploadImageFile(slug, file, taskId),
-    [slug, taskId],
+    async (file: File) => {
+      const url = await uploadImageFile(slug, file, taskId);
+      if (url) onAttachmentsChanged?.();
+      return url;
+    },
+    [slug, taskId, onAttachmentsChanged],
   );
 
   async function post() {

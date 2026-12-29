@@ -29,7 +29,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { EMPTY_DOC, type RichTextDoc } from "@/lib/richtext";
+import { EMPTY_DOC, toPlainDoc, type RichTextDoc } from "@/lib/richtext";
 
 export type UploadImage = (file: File) => Promise<string | null>;
 
@@ -303,7 +303,7 @@ export function RichTextEditor({
       },
     },
     onUpdate({ editor: current }) {
-      onChange(current.getJSON() as RichTextDoc);
+      onChange(toPlainDoc(current.getJSON() as RichTextDoc));
     },
   });
 

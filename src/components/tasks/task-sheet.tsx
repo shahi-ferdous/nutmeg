@@ -452,6 +452,7 @@ export function TaskSheet({
                 taskId={detail.task.id}
                 currentUserId={currentUserId}
                 isAdmin={isAdmin}
+                onAttachmentsChanged={() => void reloadLinks()}
               />
 
               <Separator />

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { extractAttachmentIds, type RichTextDoc } from "@/lib/richtext";
+import {
+  extractAttachmentIds,
+  toPlainDoc,
+  type RichTextDoc,
+} from "@/lib/richtext";
 import { attachment } from "@/server/db/schema";
 import { tenantScope, withTenant } from "@/server/db/tenant";
 import {
@@ -76,10 +80,9 @@ describe("comments", () => {
     await addComment(ctx, { taskId: task.id, body: text("second") });
 
     const comments = await listComments(ctx, task.id);
-    expect(comments.map((c) => (c.body.content?.[0]?.content?.[0]?.text))).toEqual([
-      "first",
-      "second",
-    ]);
+    expect(
+      comments.map((c) => c.body.content?.[0]?.content?.[0]?.text),
+    ).toEqual(["first", "second"]);
     expect(comments[0].author.name).toBe("Owner");
   });
 
@@ -96,7 +99,10 @@ describe("comments", () => {
 
   it("lets only the author edit, and marks the comment edited", async () => {
     const { ctx, workspace, task } = await setup();
-    const comment = await addComment(ctx, { taskId: task.id, body: text("v1") });
+    const comment = await addComment(ctx, {
+      taskId: task.id,
+      body: text("v1"),
+    });
     expect(comment.editedAt).toBeNull();
 
     const edited = await updateComment(ctx, {
@@ -108,12 +114,20 @@ describe("comments", () => {
     const colleague = await createUser("Colleague");
     const member = await addMember(workspace, colleague, "member");
     const colleagueCtx = {
-      user: { id: colleague.id, name: colleague.name, email: colleague.email, image: null },
+      user: {
+        id: colleague.id,
+        name: colleague.name,
+        email: colleague.email,
+        image: null,
+      },
       workspace,
       member,
     };
     await expect(
-      updateComment(colleagueCtx, { commentId: comment.id, body: text("hijack") }),
+      updateComment(colleagueCtx, {
+        commentId: comment.id,
+        body: text("hijack"),
+      }),
     ).rejects.toBeInstanceOf(UserError);
   });
 
@@ -122,16 +136,29 @@ describe("comments", () => {
     const colleague = await createUser("Colleague");
     const member = await addMember(workspace, colleague, "member");
     const colleagueCtx = {
-      user: { id: colleague.id, name: colleague.name, email: colleague.email, image: null },
+      user: {
+        id: colleague.id,
+        name: colleague.name,
+        email: colleague.email,
+        image: null,
+      },
       workspace,
       member,
     };
 
-    const ownersComment = await addComment(ctx, { taskId: task.id, body: text("mine") });
-    await expect(deleteComment(colleagueCtx, ownersComment.id)).rejects.toBeInstanceOf(UserError);
+    const ownersComment = await addComment(ctx, {
+      taskId: task.id,
+      body: text("mine"),
+    });
+    await expect(
+      deleteComment(colleagueCtx, ownersComment.id),
+    ).rejects.toBeInstanceOf(UserError);
 
     // The admin (owner) can moderate a member's comment.
-    const membersComment = await addComment(colleagueCtx, { taskId: task.id, body: text("theirs") });
+    const membersComment = await addComment(colleagueCtx, {
+      taskId: task.id,
+      body: text("theirs"),
+    });
     await deleteComment(ctx, membersComment.id);
 
     // The author can delete their own.
@@ -189,7 +216,10 @@ describe("embedded attachments", () => {
     const stranger = await seedWorkspace(await createUser("Stranger"), "Other");
     const foreignFile = await insertAttachment(stranger.ctx);
 
-    await updateTask(ctx, { taskId: task.id, description: withImage(foreignFile) });
+    await updateTask(ctx, {
+      taskId: task.id,
+      description: withImage(foreignFile),
+    });
     expect(await taskOfAttachment(stranger.ctx, foreignFile)).toBeNull();
   });
 });
@@ -206,11 +236,34 @@ describe("extractAttachmentIds", () => {
         { type: "image", attrs: { src: "https://example.com/a.png" } },
         {
           type: "bulletList",
-          content: [{ type: "image", attrs: { src: "/api/files/acme/not-a-uuid" } }],
+          content: [
+            { type: "image", attrs: { src: "/api/files/acme/not-a-uuid" } },
+          ],
         },
       ],
     };
     expect(extractAttachmentIds(doc)).toEqual([id]);
     expect(extractAttachmentIds(null)).toEqual([]);
+  });
+});
+
+describe("toPlainDoc", () => {
+  it("turns ProseMirror's null-prototype attrs into plain objects", () => {
+    // Tiptap's getJSON() hands out attrs created with Object.create(null).
+    // React cannot send those to a Server Function, so images silently broke
+    // saving until the editor started emitting plain JSON.
+    const attrs = Object.create(null) as Record<string, unknown>;
+    attrs.src = "/api/files/acme/3f2b8a52-6c1d-4a3e-9d10-0a1b2c3d4e5f";
+    const doc: RichTextDoc = {
+      type: "doc",
+      content: [{ type: "image", attrs }],
+    };
+
+    expect(Object.getPrototypeOf(doc.content![0].attrs)).toBeNull();
+    const plain = toPlainDoc(doc);
+    expect(Object.getPrototypeOf(plain.content![0].attrs)).toBe(
+      Object.prototype,
+    );
+    expect(plain).toEqual(doc);
   });
 });
