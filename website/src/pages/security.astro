@@ -1,6 +1,23 @@
 ---
 import Base from "../layouts/Base.astro";
 import { REPO } from "../config";
+const runtime = [
+  ["next, react, react-dom", "The web framework (Next.js) and UI library"],
+  ["better-auth", "Sign-up, sign-in, sessions, two-factor and Google/GitHub OAuth"],
+  ["drizzle-orm, postgres", "Talking to the PostgreSQL database"],
+  ["zod", "Validating everything sent to the server"],
+  ["@tiptap/*", "The rich-text editor for descriptions and comments"],
+  ["@dnd-kit/*", "Drag and drop on the board"],
+  ["radix-ui, vaul, cmdk, sonner, react-day-picker", "Accessible dialogs, menus, command palette, toasts and date picker"],
+  ["tailwindcss, tailwind-merge, class-variance-authority, clsx, tw-animate-css", "Styling"],
+  ["lucide-react", "Icons"],
+  ["next-themes", "Light and dark theme"],
+  ["@tanstack/react-query", "Fetching and refreshing data in the browser"],
+  ["date-fns", "Date formatting"],
+  ["@aws-sdk/client-s3, @aws-sdk/s3-request-presigner", "Talking to an S3-compatible bucket (only if you use one)"],
+  ["nodemailer", "Sending email over SMTP (only if configured)"],
+  ["papaparse, read-excel-file", "Reading CSV and Excel files in the browser for import"],
+];
 ---
 <Base title="Security" description="How Nutmeg protects your data and how to report a vulnerability.">
   <div class="wrap narrow doc">
@@ -20,6 +37,47 @@ import { REPO } from "../config";
       <li>Set <code>ADMIN_ALLOWED_IPS</code> to your own addresses.</li>
       <li>Copy the nightly backups off the server and keep the OS and Docker updated.</li>
     </ul>
+    <h2 id="built-from">What Nutmeg is built from</h2>
+    <p>Nutmeg's own code (the board, task pages, comments, Express entry, import, operator panel, backups, storage and MCP server) is written for this project. Like almost all modern software, it stands on open-source libraries. Here is every direct dependency, so you know what you are trusting. Exact versions are pinned in <a href={`${REPO}/blob/main/pnpm-lock.yaml`}>pnpm-lock.yaml</a>, and each library brings its own dependencies too.</p>
+
+    <h3>Libraries in the running app</h3>
+    <table>
+      <thead><tr><th>Library</th><th>Used for</th></tr></thead>
+      <tbody>
+        {runtime.map(([n, u]) => <tr><td><code>{n}</code></td><td>{u}</td></tr>)}
+      </tbody>
+    </table>
+    <p>The task board is our own code. Only the drag-and-drop mechanics come from <code>@dnd-kit</code>, and the screen components are built on <code>Radix UI</code> primitives (the shadcn/ui pattern, copied into the project, not fetched at runtime).</p>
+
+    <h3>Build, test and tooling (not in your running app)</h3>
+    <p>TypeScript, ESLint, Prettier, Vitest, Tailwind CSS, <code>drizzle-kit</code>, <code>tsx</code>, <code>shadcn</code> and <code>dotenv-cli</code>. They run when the release is built, not on your server.</p>
+
+    <h3>Container images</h3>
+    <table>
+      <thead><tr><th>Image</th><th>Used for</th></tr></thead>
+      <tbody>
+        <tr><td><code>ghcr.io/shahi-ferdous/nutmeg</code> and <code>nutmeg-migrate</code></td><td>The app and its database migrations, built from this repository (base: <code>node:24-alpine</code>).</td></tr>
+        <tr><td><code>postgres:17-alpine</code></td><td>The database and the backup service.</td></tr>
+        <tr><td><code>caddy:2-alpine</code></td><td>Automatic HTTPS (skipped if you use your own web server).</td></tr>
+        <tr><td><code>alpine:3</code></td><td>A one-off step that prepares the uploads folder.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>External services</h3>
+    <ul>
+      <li><strong>None are required, and Nutmeg sends no telemetry.</strong> The browser only talks to your own server (and your storage bucket, if you use one). Fonts are bundled, not loaded from a third party.</li>
+      <li>Only if you turn them on: your <strong>S3-compatible bucket</strong>, your <strong>SMTP server</strong>, and <strong>Google or GitHub</strong> for sign-in.</li>
+      <li>Only while you run <code>update.sh</code>, or install: <strong>GitHub</strong> (release files, checksum) and <strong>GitHub Container Registry</strong> and <strong>Docker Hub</strong> (images).</li>
+      <li>This website is a separate static site and is not part of your install.</li>
+    </ul>
+
+    <h3>Keeping dependencies safe</h3>
+    <ul>
+      <li>Dependencies are locked to exact versions in the repository, and the release image is built from that lockfile.</li>
+      <li>We check them with <code>pnpm audit</code>, and update libraries that have security fixes. Updates ship as new releases, so keep Nutmeg updated with <code>./scripts/update.sh</code> and read the <a href={`${REPO}/blob/main/CHANGELOG.md`}>changelog</a>.</li>
+      <li>You can run <code>pnpm audit --prod</code> yourself on a checkout of any release.</li>
+    </ul>
+
     <h2>Reporting a vulnerability</h2>
     <p>Please use <a href={`${REPO}/security/advisories/new`}>private vulnerability reporting</a> on GitHub instead of a public issue.</p>
   </div>
