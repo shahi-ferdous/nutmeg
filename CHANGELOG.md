@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.2
 
 - **New task dialog**: a long description now scrolls inside the dialog, with the title and the *Create task* button always in view, on phones too. A click outside no longer closes it. Esc or the X asks before discarding what you've typed, and *Create task* waits for pasted images to finish uploading.
 - **All dialogs** stay within the screen and scroll when their content is long, and none close on a stray click outside.
