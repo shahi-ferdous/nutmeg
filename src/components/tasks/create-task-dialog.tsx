@@ -1,10 +1,20 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRightIcon } from "lucide-react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/ui-ext/date-picker";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -66,19 +76,62 @@ export function CreateTaskDialog({
   ...props
 }: CreateTaskProps & { statusId: string | null }) {
   const open = statusId !== null;
+  // Set by the form; read when someone tries to close the dialog.
+  const dirtyRef = useRef(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  function requestClose() {
+    if (dirtyRef.current) setConfirmDiscard(true);
+    else props.onOpenChange(false);
+  }
 
   return (
-    <Dialog open={open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        {open ? (
-          <CreateTaskForm
-            key={statusId}
-            defaultStatusId={statusId}
-            {...props}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(next) =>
+          next ? props.onOpenChange(true) : requestClose()
+        }
+      >
+        {/* Header and footer stay put; only the fields scroll, so a long
+            description never pushes the Create button off screen. */}
+        <DialogContent className="flex flex-col overflow-hidden sm:max-w-lg">
+          {open ? (
+            <CreateTaskForm
+              key={statusId}
+              defaultStatusId={statusId}
+              onDirtyChange={(dirty) => {
+                dirtyRef.current = dirty;
+              }}
+              {...props}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard this task?</AlertDialogTitle>
+            <AlertDialogDescription>
+              What you&apos;ve entered hasn&apos;t been saved and will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                dirtyRef.current = false;
+                props.onOpenChange(false);
+              }}
+            >
+              Discard
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 
@@ -90,7 +143,11 @@ function CreateTaskForm({
   defaultStatusId,
   onOpenChange,
   onCreated,
-}: CreateTaskProps & { defaultStatusId: string }) {
+  onDirtyChange,
+}: CreateTaskProps & {
+  defaultStatusId: string;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const [title, setTitle] = useState("");
   const [selectedStatus, setSelectedStatus] = useState(defaultStatusId);
   const [taskTypeId, setTaskTypeId] = useState(NONE);
@@ -99,14 +156,27 @@ function CreateTaskForm({
   const [showDescription, setShowDescription] = useState(false);
   const [description, setDescription] = useState<RichTextDoc | null>(null);
   const [pending, setPending] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+
+  const dirty =
+    title.trim().length > 0 ||
+    (description !== null && !isEmptyDoc(description)) ||
+    taskTypeId !== NONE ||
+    assigneeId !== NONE ||
+    deadline !== null ||
+    uploading;
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
 
   const status =
     statuses.find((item) => item.id === selectedStatus) ?? statuses[0];
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (pending || !status) return;
+    if (pending || uploading || !status) return;
     setPending(true);
 
     const result = await createTaskAction({
@@ -149,17 +219,22 @@ function CreateTaskForm({
     });
 
     setPending(false);
+    onDirtyChange(false);
     onOpenChange(false);
     toast.success("Task created");
   }
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit}>
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      className="flex min-h-0 flex-1 flex-col"
+    >
       <DialogHeader>
         <DialogTitle>New task</DialogTitle>
       </DialogHeader>
 
-      <div className="flex flex-col gap-4 py-6">
+      <div className="thin-scrollbar -mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 py-6">
         <div className="flex flex-col gap-2">
           <Label htmlFor="task-title">Title</Label>
           <Input
@@ -256,6 +331,7 @@ function CreateTaskForm({
               onChange={setDescription}
               onUploadImage={(file) => uploadImageFile(slug, file, null)}
               onSubmit={() => formRef.current?.requestSubmit()}
+              onUploadingChange={setUploading}
               placeholder="Steps to reproduce, context, links… paste screenshots right in."
             />
           ) : null}
@@ -263,8 +339,15 @@ function CreateTaskForm({
       </div>
 
       <DialogFooter>
-        <Button type="submit" disabled={pending || title.trim().length < 1}>
-          {pending ? "Creating…" : "Create task"}
+        <Button
+          type="submit"
+          disabled={pending || uploading || title.trim().length < 1}
+        >
+          {pending
+            ? "Creating…"
+            : uploading
+              ? "Uploading image…"
+              : "Create task"}
         </Button>
       </DialogFooter>
     </form>

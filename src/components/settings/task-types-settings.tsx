@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
+import { ConfirmAction } from "@/components/ui-ext/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -115,15 +116,20 @@ export function TaskTypesSettings({
               className="h-8 max-w-64"
               maxLength={40}
             />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="ml-auto"
-              aria-label={`Delete ${type.name}`}
-              onClick={() => void remove(type)}
+            <ConfirmAction
+              title={`Delete the “${type.name}” type?`}
+              description="Tasks that use it keep everything else but lose this type."
+              onConfirm={() => void remove(type)}
             >
-              <Trash2Icon />
-            </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="ml-auto"
+                aria-label={`Delete ${type.name}`}
+              >
+                <Trash2Icon />
+              </Button>
+            </ConfirmAction>
           </li>
         ))}
       </ul>

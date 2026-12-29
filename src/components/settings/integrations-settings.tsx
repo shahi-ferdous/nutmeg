@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CopyIcon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
+import { ConfirmAction } from "@/components/ui-ext/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -255,13 +256,16 @@ export function IntegrationsSettings({
                     </p>
                   </div>
                   {!state ? (
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => void revoke(t.id)}
+                    <ConfirmAction
+                      title={`Revoke “${t.name}”?`}
+                      description="Every tool using this token (Claude, Cursor, scripts) stops working right away. This can't be undone; you'd create a new token instead."
+                      confirmLabel="Revoke token"
+                      onConfirm={() => void revoke(t.id)}
                     >
-                      Revoke
-                    </Button>
+                      <Button variant="destructive" size="sm">
+                        Revoke
+                      </Button>
+                    </ConfirmAction>
                   ) : null}
                 </li>
               );

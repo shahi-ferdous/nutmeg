@@ -113,6 +113,12 @@ export function TaskSheet({
   const [addingLink, setAddingLink] = useState(false);
 
   const descriptionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The description edit that is waiting for its debounce, if any. Flushed
+  // when the panel closes so a quick close never drops the last few words.
+  const pendingDescription = useRef<{
+    taskId: string;
+    doc: RichTextDoc;
+  } | null>(null);
   const open = taskId !== null;
 
   // Load the task whenever the selection changes. Nothing is derived from a
@@ -164,20 +170,46 @@ export function TaskSheet({
 
   function handleDescriptionChange(doc: RichTextDoc) {
     setDescription(doc);
+    if (!detail) return;
+    pendingDescription.current = { taskId: detail.task.id, doc };
     if (descriptionTimer.current) clearTimeout(descriptionTimer.current);
     descriptionTimer.current = setTimeout(() => {
-      void persistDescription(doc);
+      void flushDescription();
     }, 800);
   }
 
-  async function persistDescription(doc: RichTextDoc | null) {
-    if (!detail) return;
+  const flushDescription = useCallback(async () => {
+    if (descriptionTimer.current) clearTimeout(descriptionTimer.current);
+    descriptionTimer.current = null;
+    const pending = pendingDescription.current;
+    if (!pending) return;
+    pendingDescription.current = null;
     const result = await updateTaskAction({
       slug,
-      taskId: detail.task.id,
-      description: doc,
+      taskId: pending.taskId,
+      description: pending.doc,
     });
     if (!result.ok) toast.error(result.error);
+  }, [slug]);
+
+  // Warn before leaving the page while an edit is still on its way.
+  useEffect(() => {
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      if (pendingDescription.current) {
+        void flushDescription();
+        event.preventDefault();
+      }
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [flushDescription]);
+
+  // Closing the panel unmounts the fields before their blur handlers run, so
+  // save anything still pending here instead.
+  function handleClose() {
+    void flushDescription();
+    void saveTitle();
+    onClose();
   }
 
   async function patchStatus(statusId: string) {
@@ -338,6 +370,9 @@ export function TaskSheet({
 
   async function handleDelete() {
     if (!detail) return;
+    // Nothing left to save on a task that is going away.
+    if (descriptionTimer.current) clearTimeout(descriptionTimer.current);
+    pendingDescription.current = null;
     const result = await deleteTaskAction({ slug, taskId: detail.task.id });
     if (!result.ok) {
       toast.error(result.error);
@@ -349,7 +384,7 @@ export function TaskSheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
+    <Sheet open={open} onOpenChange={(next) => !next && handleClose()}>
       <SheetContent
         side="right"
         className="w-full gap-0 p-0 sm:max-w-xl lg:max-w-2xl"
@@ -366,6 +401,12 @@ export function TaskSheet({
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 onBlur={saveTitle}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    event.currentTarget.blur();
+                  }
+                }}
                 className="h-9 border-transparent bg-transparent px-0 text-base font-semibold shadow-none focus-visible:border-input focus-visible:px-2"
                 maxLength={200}
               />
@@ -448,6 +489,7 @@ export function TaskSheet({
               <Separator />
 
               <TaskComments
+                key={detail.task.id}
                 slug={slug}
                 taskId={detail.task.id}
                 currentUserId={currentUserId}

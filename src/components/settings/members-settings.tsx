@@ -4,8 +4,20 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CheckIcon, CopyIcon, UserMinusIcon } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmAction } from "@/components/ui-ext/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -405,15 +417,38 @@ export function MembersSettings({
                   </Select>
                 )}
 
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Remove ${member.name}`}
-                  disabled={isOwner || isSelf}
-                  onClick={() => void removeMember(member.userId)}
-                >
-                  <UserMinusIcon />
-                </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Remove ${member.name}`}
+                      disabled={isOwner || isSelf}
+                    >
+                      <UserMinusIcon />
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Remove {member.name}?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {member.name} ({member.email}) will lose access to this
+                        workspace straight away. Tasks assigned to them become
+                        unassigned. Their account itself isn&apos;t deleted, and
+                        you can invite them again later.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        variant="destructive"
+                        onClick={() => void removeMember(member.userId)}
+                      >
+                        Remove member
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </li>
             );
           })}
@@ -454,14 +489,16 @@ export function MembersSettings({
                             ? "Expired"
                             : "Active"}
                     </Badge>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={inactive}
-                      onClick={() => void revoke(invitation.id)}
+                    <ConfirmAction
+                      title="Revoke this invite link?"
+                      description="Anyone who has the link won't be able to use it to join. People who already joined stay members."
+                      confirmLabel="Revoke link"
+                      onConfirm={() => void revoke(invitation.id)}
                     >
-                      Revoke
-                    </Button>
+                      <Button variant="outline" size="sm" disabled={inactive}>
+                        Revoke
+                      </Button>
+                    </ConfirmAction>
                   </li>
                 );
               })}

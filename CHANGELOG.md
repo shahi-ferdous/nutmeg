@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **New task dialog**: a long description now scrolls inside the dialog, with the title and the *Create task* button always in view, on phones too. A click outside no longer closes it. Esc or the X asks before discarding what you've typed, and *Create task* waits for pasted images to finish uploading.
+- **All dialogs** stay within the screen and scroll when their content is long, and none close on a stray click outside.
+- **Pasted images appeared twice** in Express entry; fixed. Pastes that carry one screenshot in several formats now insert it once everywhere.
+- **Task panel**: a title or description edit is saved even when the panel is closed straight away (Esc, click outside), Enter saves the title, and leaving the page while a save is pending warns first.
+- **Comment drafts** are kept per task, so closing the panel or reloading doesn't lose a half-written comment.
+- **Confirmation before anything destructive**: removing a member, revoking an invite link or API token, deleting a task type, status, comment, stored file or backup.
+- **Board on phones**: swiping scrolls the board; press and hold a card to drag it.
+
 ## 1.3.1
 
 - **Fixed: people who used an invite link ended up in a workspace of their own.** Opening an invite while signed out now takes you to *Create account* (or *Sign in*) and then straight back to the invitation, where you join the workspace. Nothing is created for you first.

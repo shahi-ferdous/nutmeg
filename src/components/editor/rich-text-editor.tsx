@@ -28,6 +28,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { imagesFrom } from "@/lib/pasted-images";
 import { cn } from "@/lib/utils";
 import { EMPTY_DOC, toPlainDoc, type RichTextDoc } from "@/lib/richtext";
 
@@ -203,6 +204,7 @@ export function RichTextEditor({
   className,
   compact = false,
   onSubmit,
+  onUploadingChange,
 }: {
   value: RichTextDoc | null;
   onChange: (doc: RichTextDoc) => void;
@@ -213,17 +215,21 @@ export function RichTextEditor({
   compact?: boolean;
   /** Called on ⌘/Ctrl+Enter. */
   onSubmit?: () => void;
+  /** Lets a form hold its submit button while a pasted image uploads. */
+  onUploadingChange?: (uploading: boolean) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<Editor | null>(null);
   const [uploading, setUploading] = useState(false);
   const uploadRef = useRef(onUploadImage);
   const submitRef = useRef(onSubmit);
+  const uploadingRef = useRef(onUploadingChange);
 
   useEffect(() => {
     uploadRef.current = onUploadImage;
     submitRef.current = onSubmit;
-  }, [onUploadImage, onSubmit]);
+    uploadingRef.current = onUploadingChange;
+  }, [onUploadImage, onSubmit, onUploadingChange]);
 
   const uploadAndInsert = useCallback(
     async (target: Editor | null, files: File[]) => {
@@ -235,13 +241,18 @@ export function RichTextEditor({
       }
 
       setUploading(true);
+      uploadingRef.current?.(true);
       try {
         for (const file of images) {
           const url = await uploadRef.current(file);
-          if (url) target.chain().focus().setImage({ src: url }).run();
+          // The editor may have been closed while the file was uploading.
+          if (url && !target.isDestroyed) {
+            target.chain().focus().setImage({ src: url }).run();
+          }
         }
       } finally {
         setUploading(false);
+        uploadingRef.current?.(false);
       }
     },
     [],
@@ -282,8 +293,8 @@ export function RichTextEditor({
         return false;
       },
       handlePaste(_view, event) {
-        const files = Array.from(event.clipboardData?.files ?? []);
-        if (files.some((file) => file.type.startsWith("image/"))) {
+        const files = imagesFrom(event.clipboardData);
+        if (files.length > 0) {
           event.preventDefault();
           void uploadAndInsert(editorRef.current, files);
           return true;
@@ -291,10 +302,8 @@ export function RichTextEditor({
         return false;
       },
       handleDrop(_view, event) {
-        const files = Array.from(
-          (event as DragEvent).dataTransfer?.files ?? [],
-        );
-        if (files.some((file) => file.type.startsWith("image/"))) {
+        const files = imagesFrom((event as DragEvent).dataTransfer);
+        if (files.length > 0) {
           event.preventDefault();
           void uploadAndInsert(editorRef.current, files);
           return true;

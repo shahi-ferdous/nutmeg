@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { buildDescription, parseCapture } from "@/lib/capture";
+import { imagesFrom } from "@/lib/pasted-images";
 import { uploadImageFile } from "@/lib/upload";
 import { createTasksBatchAction } from "@/server/actions/tasks";
 import type { BulkData } from "@/server/services/bulk-data";
@@ -112,18 +113,10 @@ export function ExpressEntry({
   });
   useEffect(() => {
     function onPaste(e: ClipboardEvent) {
-      const data = e.clipboardData;
-      if (!data) return;
-      const files: File[] = [...data.files];
-      if (files.length === 0) {
-        for (const item of data.items) {
-          if (item.kind === "file") {
-            const f = item.getAsFile();
-            if (f) files.push(f);
-          }
-        }
-      }
-      if (files.some((f) => f.type.startsWith("image/"))) {
+      // A field that already took the paste (a rich-text editor) wins.
+      if (e.defaultPrevented) return;
+      const files = imagesFrom(e.clipboardData);
+      if (files.length > 0) {
         e.preventDefault();
         void addFilesRef.current(files);
       }
@@ -275,19 +268,12 @@ export function ExpressEntry({
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
-          void addFiles([...e.dataTransfer.files]);
+          void addFiles(imagesFrom(e.dataTransfer));
         }}
       >
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onPaste={(e) => {
-            const files = [...e.clipboardData.files];
-            if (files.some((f) => f.type.startsWith("image/"))) {
-              e.preventDefault();
-              void addFiles(files);
-            }
-          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();

@@ -15,6 +15,7 @@ import {
   RichTextViewer,
 } from "@/components/editor/rich-text-editor";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ConfirmAction } from "@/components/ui-ext/confirm-action";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -52,11 +53,37 @@ export function TaskComments({
   onAttachmentsChanged?: () => void;
 }) {
   const [comments, setComments] = useState<CommentView[] | null>(null);
-  const [draft, setDraft] = useState<RichTextDoc | null>(null);
+  // A half-written comment survives closing the panel or reloading the page.
+  const draftKey = `nutmeg:comment-draft:${taskId}`;
+  const [draft, setDraftState] = useState<RichTextDoc | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = window.localStorage.getItem(draftKey);
+      return raw ? (JSON.parse(raw) as RichTextDoc) : null;
+    } catch {
+      return null;
+    }
+  });
+  const setDraft = useCallback(
+    (doc: RichTextDoc | null) => {
+      setDraftState(doc);
+      try {
+        if (doc && !isEmptyDoc(doc)) {
+          window.localStorage.setItem(draftKey, JSON.stringify(doc));
+        } else {
+          window.localStorage.removeItem(draftKey);
+        }
+      } catch {
+        // Storage full or disabled: the draft just isn't kept.
+      }
+    },
+    [draftKey],
+  );
   const [posting, setPosting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<RichTextDoc | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastCount = useRef(0);
 
@@ -230,7 +257,7 @@ export function TaskComments({
                           ) : null}
                           <DropdownMenuItem
                             variant="destructive"
-                            onSelect={() => void remove(comment.id)}
+                            onSelect={() => setConfirmDeleteId(comment.id)}
                           >
                             <Trash2Icon />
                             Delete
@@ -305,6 +332,16 @@ export function TaskComments({
           </Button>
         </div>
       </div>
+      <ConfirmAction
+        open={confirmDeleteId !== null}
+        onOpenChange={(open) => !open && setConfirmDeleteId(null)}
+        title="Delete this comment?"
+        description="It's removed for everyone in the workspace."
+        onConfirm={() => {
+          if (confirmDeleteId) void remove(confirmDeleteId);
+          setConfirmDeleteId(null);
+        }}
+      />
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { DownloadIcon, Loader2Icon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmAction } from "@/components/ui-ext/confirm-action";
 import { Button } from "@/components/ui/button";
 import {
   deleteBackupAction,
@@ -78,7 +79,6 @@ export function BackupsPanel({
   }
 
   async function remove(name: string) {
-    if (!confirm(`Delete ${name}? This cannot be undone.`)) return;
     const res = await deleteBackupAction({ name });
     if (!res.ok) return void toast.error(res.error);
     toast.success("Backup deleted");
@@ -155,14 +155,19 @@ export function BackupsPanel({
                     <DownloadIcon /> Download
                   </a>
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Delete ${f.name}`}
-                  onClick={() => void remove(f.name)}
+                <ConfirmAction
+                  title="Delete this backup?"
+                  description={`${f.name} is deleted from the server. This can't be undone.`}
+                  onConfirm={() => void remove(f.name)}
                 >
-                  <Trash2Icon />
-                </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Delete ${f.name}`}
+                  >
+                    <Trash2Icon />
+                  </Button>
+                </ConfirmAction>
               </li>
             ))}
           </ul>

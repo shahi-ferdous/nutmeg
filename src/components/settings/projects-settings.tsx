@@ -15,6 +15,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui-ext/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -310,14 +311,19 @@ export function ProjectsSettings({
                     >
                       <ArrowDownIcon className="-rotate-90" />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Delete ${status.name}`}
-                      onClick={() => void removeStatus(status)}
+                    <ConfirmAction
+                      title={`Delete the “${status.name}” status?`}
+                      description="Its column disappears from the board. Any tasks in it are moved to another status of this project."
+                      onConfirm={() => void removeStatus(status)}
                     >
-                      <Trash2Icon />
-                    </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Delete ${status.name}`}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </ConfirmAction>
                   </div>
                 </li>
               ))}

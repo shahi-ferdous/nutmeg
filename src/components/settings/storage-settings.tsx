@@ -24,6 +24,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmAction } from "@/components/ui-ext/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -400,14 +401,19 @@ export function StorageSettings({
                     >
                       <ExternalLinkIcon />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Delete ${file.filename}`}
-                      onClick={() => void removeOne(file.id)}
+                    <ConfirmAction
+                      title={`Delete ${file.filename}?`}
+                      description="The file is removed from storage. Wherever it appears in a task or comment it will show as a broken image. This can't be undone."
+                      onConfirm={() => void removeOne(file.id)}
                     >
-                      <Trash2Icon />
-                    </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Delete ${file.filename}`}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </ConfirmAction>
                   </TableCell>
                 </TableRow>
               ))}
