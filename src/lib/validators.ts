@@ -63,6 +63,24 @@ export const createTaskSchema = z.object({
   deadline: z.coerce.date().optional().nullable(),
 });
 
+export const createTasksBatchSchema = z.object({
+  projectId: z.uuid(),
+  statusId: z.uuid(),
+  items: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1, "Every task needs a title").max(200),
+        description: z.unknown().optional(),
+        taskTypeId: z.uuid().optional().nullable(),
+        assigneeId: z.string().optional().nullable(),
+        deadline: z.coerce.date().optional().nullable(),
+        statusId: z.uuid().optional().nullable(),
+      }),
+    )
+    .min(1)
+    .max(200),
+});
+
 export const updateTaskSchema = z.object({
   taskId: z.uuid(),
   title: z.string().trim().min(1).max(200).optional(),

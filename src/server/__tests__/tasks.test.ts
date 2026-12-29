@@ -6,6 +6,7 @@ import {
 } from "@/server/services/projects";
 import {
   createTask,
+  createTasks,
   deleteTask,
   listTasks,
   moveTask,
@@ -245,5 +246,61 @@ describe("tasks", () => {
       title: "Anything",
     });
     expect(await searchTasks(ctx, "%")).toHaveLength(1);
+  });
+});
+
+describe("createTasks (batch)", () => {
+  it("appends in order after existing tasks", async () => {
+    const { ctx, project, statuses } = await setup();
+    const existing = await createTask(ctx, {
+      projectId: project.id,
+      statusId: statuses[0].id,
+      title: "Existing",
+    });
+    const made = await createTasks(ctx, {
+      projectId: project.id,
+      statusId: statuses[0].id,
+      items: [{ title: "A" }, { title: "B" }, { title: "C" }],
+    });
+    expect(made.map((t) => t.title)).toEqual(["A", "B", "C"]);
+    expect(made[0].rank).toBeGreaterThan(existing.rank);
+    expect(made[1].rank).toBeGreaterThan(made[0].rank);
+    expect(made[2].rank).toBeGreaterThan(made[1].rank);
+  });
+
+  it("is all or nothing when an item is invalid", async () => {
+    const { ctx, project, statuses } = await setup();
+    await expect(
+      createTasks(ctx, {
+        projectId: project.id,
+        statusId: statuses[0].id,
+        items: [
+          { title: "Fine" },
+          { title: "Bad", assigneeId: "not-a-member" },
+        ],
+      }),
+    ).rejects.toThrow(/assignee/i);
+    expect(await listTasks(ctx, { projectId: project.id })).toHaveLength(0);
+  });
+
+  it("rejects a project from another workspace and oversize batches", async () => {
+    const a = await setup();
+    const otherOwner = await createUser("Other");
+    const other = await seedWorkspace(otherOwner, "Other");
+    const otherProject = (await listProjects(other.ctx))[0];
+    await expect(
+      createTasks(a.ctx, {
+        projectId: otherProject.id,
+        statusId: a.statuses[0].id,
+        items: [{ title: "x" }],
+      }),
+    ).rejects.toThrow();
+    await expect(
+      createTasks(a.ctx, {
+        projectId: a.project.id,
+        statusId: a.statuses[0].id,
+        items: Array.from({ length: 201 }, (_, i) => ({ title: `t${i}` })),
+      }),
+    ).rejects.toThrow(/at most/i);
   });
 });

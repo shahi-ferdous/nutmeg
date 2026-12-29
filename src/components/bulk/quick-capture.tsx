@@ -1,0 +1,440 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CheckCircle2Icon,
+  ImagePlusIcon,
+  Loader2Icon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { buildDescription, parseCapture } from "@/lib/capture";
+import { uploadImageFile } from "@/lib/upload";
+import { createTasksBatchAction } from "@/server/actions/tasks";
+import type { BulkData } from "@/server/services/bulk-data";
+
+type Entry = {
+  id: string;
+  text: string;
+  images: string[];
+  assigneeId: string | null; // explicit override
+};
+
+const SELECT =
+  "h-9 rounded-lg border border-input bg-background px-2.5 text-sm";
+
+export function QuickCapture({
+  slug,
+  projects,
+  members,
+  taskTypes,
+}: { slug: string } & BulkData) {
+  const storageKey = `nutmeg:capture:${slug}`;
+  const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+  const [assigneeId, setAssigneeId] = useState("");
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [text, setText] = useState("");
+  const [staged, setStaged] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState<
+    { id: string; title: string }[] | null
+  >(null);
+  const [loaded, setLoaded] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const project = projects.find((p) => p.id === projectId) ?? projects[0];
+
+  // Restore the draft so a refresh or crash loses nothing.
+  useEffect(() => {
+    // Deferred: localStorage is unavailable during SSR, and this runs once.
+    queueMicrotask(() => {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (raw) {
+          const d = JSON.parse(raw) as {
+            projectId?: string;
+            assigneeId?: string;
+            entries?: Entry[];
+          };
+          if (d.projectId && projects.some((p) => p.id === d.projectId)) {
+            setProjectId(d.projectId);
+          }
+          if (d.assigneeId) setAssigneeId(d.assigneeId);
+          if (Array.isArray(d.entries)) setEntries(d.entries);
+        }
+      } catch {
+        // ignore a corrupt draft
+      }
+      setLoaded(true);
+    });
+  }, [storageKey, projects]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify({ projectId, assigneeId, entries }),
+    );
+  }, [loaded, storageKey, projectId, assigneeId, entries]);
+
+  const parseContext = useMemo(
+    () => ({ members, taskTypes }),
+    [members, taskTypes],
+  );
+
+  async function addFiles(files: File[]) {
+    const images = files.filter((f) => f.type.startsWith("image/"));
+    if (images.length === 0) return;
+    setUploading((n) => n + images.length);
+    for (const file of images) {
+      const path = await uploadImageFile(slug, file, null);
+      setUploading((n) => n - 1);
+      if (path) setStaged((s) => [...s, path]);
+    }
+  }
+
+  function addEntry() {
+    if (!text.trim() && staged.length === 0) return;
+    if (uploading > 0) {
+      toast.message("Wait for the upload to finish.");
+      return;
+    }
+    setEntries((e) => [
+      ...e,
+      {
+        id: crypto.randomUUID(),
+        text: text.trim(),
+        images: staged,
+        assigneeId: null,
+      },
+    ]);
+    setText("");
+    setStaged([]);
+  }
+
+  function patch(id: string, change: Partial<Entry>) {
+    setEntries((all) =>
+      all.map((e) => (e.id === id ? { ...e, ...change } : e)),
+    );
+  }
+
+  async function createAll() {
+    if (!project || entries.length === 0) return;
+    setCreating(true);
+    const items = entries.map((entry, index) => {
+      const parsed = parseCapture(entry.text, parseContext);
+      const title =
+        parsed.title ||
+        (entry.images.length > 0
+          ? `Screenshot ${index + 1}`
+          : `Task ${index + 1}`);
+      return {
+        title,
+        description: buildDescription(parsed.detailLines, entry.images),
+        taskTypeId: parsed.taskTypeId,
+        assigneeId:
+          entry.assigneeId ?? parsed.assigneeId ?? (assigneeId || null),
+        deadline: parsed.deadline ? parsed.deadline.toISOString() : null,
+      };
+    });
+    const response = await createTasksBatchAction({
+      slug,
+      projectId: project.id,
+      statusId: project.statuses[0].id,
+      items,
+    });
+    setCreating(false);
+    if (!response.ok) {
+      toast.error(response.error);
+      return;
+    }
+    setCreated(response.data);
+    setEntries([]);
+    localStorage.removeItem(storageKey);
+  }
+
+  if (projects.length === 0) {
+    return (
+      <p className="p-6 text-sm text-muted-foreground">
+        Create a project first. Quick capture adds tasks to a project.
+      </p>
+    );
+  }
+
+  if (created) {
+    return (
+      <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
+        <div className="flex items-center gap-2 font-medium">
+          <CheckCircle2Icon className="size-5 text-emerald-600" />
+          Created {created.length} {created.length === 1 ? "task" : "tasks"} in{" "}
+          {project?.name}
+        </div>
+        <ul className="flex flex-col gap-1 text-sm">
+          {created.map((t) => (
+            <li key={t.id}>
+              <Link
+                className="hover:underline"
+                href={`/w/${slug}/p/${project?.id}?task=${t.id}`}
+              >
+                {t.title}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="flex gap-2">
+          <Button asChild>
+            <Link href={`/w/${slug}/p/${project?.id}`}>Open project</Link>
+          </Button>
+          <Button variant="outline" onClick={() => setCreated(null)}>
+            Add more
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-5 p-4 sm:p-6">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs text-muted-foreground">
+          Project
+          <select
+            className={SELECT}
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
+          >
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs text-muted-foreground">
+          Default assignee
+          <select
+            className={SELECT}
+            value={assigneeId}
+            onChange={(e) => setAssigneeId(e.target.value)}
+          >
+            <option value="">Unassigned</option>
+            {members.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="pb-2 text-xs text-muted-foreground">
+          Tasks land in “{project?.statuses[0].name}”. Tip: start with “Bug:”,
+          add @name or “due fri”.
+        </p>
+      </div>
+
+      <ul className="flex flex-col gap-3">
+        {entries.map((entry, index) => {
+          const parsed = parseCapture(entry.text, parseContext);
+          const who =
+            entry.assigneeId ?? parsed.assigneeId ?? (assigneeId || null);
+          return (
+            <li
+              key={entry.id}
+              className="flex flex-col gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10"
+            >
+              <div className="flex items-start gap-2">
+                <span className="mt-1 text-xs tabular-nums text-muted-foreground">
+                  {index + 1}
+                </span>
+                <textarea
+                  value={entry.text}
+                  onChange={(e) => patch(entry.id, { text: e.target.value })}
+                  rows={Math.min(6, Math.max(1, entry.text.split("\n").length))}
+                  placeholder={
+                    entry.images.length ? "Add a title or notes (optional)" : ""
+                  }
+                  className="min-h-8 flex-1 resize-none rounded-md bg-transparent text-sm outline-none"
+                />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Remove"
+                  onClick={() =>
+                    setEntries((all) => all.filter((e) => e.id !== entry.id))
+                  }
+                >
+                  <Trash2Icon />
+                </Button>
+              </div>
+              {entry.images.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {entry.images.map((src) => (
+                    <div key={src} className="group relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={src}
+                        alt=""
+                        className="h-20 rounded-md object-cover ring-1 ring-foreground/10"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Remove image"
+                        className="absolute -right-1.5 -top-1.5 hidden rounded-full bg-background p-0.5 shadow ring-1 ring-foreground/20 group-hover:block"
+                        onClick={() =>
+                          patch(entry.id, {
+                            images: entry.images.filter((s) => s !== src),
+                          })
+                        }
+                      >
+                        <XIcon className="size-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">
+                  {parsed.title ||
+                    (entry.images.length
+                      ? `Screenshot ${index + 1}`
+                      : "Untitled")}
+                </span>
+                {parsed.taskTypeId ? (
+                  <span className="rounded bg-muted px-1.5 py-0.5">
+                    {taskTypes.find((t) => t.id === parsed.taskTypeId)?.name}
+                  </span>
+                ) : null}
+                {parsed.deadline ? (
+                  <span className="rounded bg-muted px-1.5 py-0.5">
+                    due {parsed.deadline.toLocaleDateString()}
+                  </span>
+                ) : null}
+                <select
+                  aria-label="Assignee"
+                  className="ml-auto h-7 rounded-md border border-input bg-background px-1.5 text-xs"
+                  value={who ?? ""}
+                  onChange={(e) =>
+                    patch(entry.id, { assigneeId: e.target.value || null })
+                  }
+                >
+                  <option value="">Unassigned</option>
+                  {members.map((m) => (
+                    <option key={m.userId} value={m.userId}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div
+        className="flex flex-col gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          void addFiles([...e.dataTransfer.files]);
+        }}
+      >
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            const files = [...e.clipboardData.files];
+            if (files.some((f) => f.type.startsWith("image/"))) {
+              e.preventDefault();
+              void addFiles(files);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              addEntry();
+            }
+          }}
+          rows={3}
+          placeholder="Paste a screenshot, a link or type a note. ⌘/Ctrl+Enter adds it as a task."
+          className="resize-none bg-transparent text-sm outline-none"
+          autoFocus
+        />
+        {staged.length > 0 || uploading > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {staged.map((src) => (
+              <div key={src} className="group relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={src}
+                  alt=""
+                  className="h-16 rounded-md object-cover ring-1 ring-foreground/10"
+                />
+                <button
+                  type="button"
+                  aria-label="Remove image"
+                  className="absolute -right-1.5 -top-1.5 rounded-full bg-background p-0.5 shadow ring-1 ring-foreground/20"
+                  onClick={() => setStaged((s) => s.filter((x) => x !== src))}
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </div>
+            ))}
+            {uploading > 0 ? (
+              <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
+            ) : null}
+          </div>
+        ) : null}
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              void addFiles([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => fileRef.current?.click()}
+          >
+            <ImagePlusIcon /> Add images
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="ml-auto"
+            disabled={(!text.trim() && staged.length === 0) || uploading > 0}
+            onClick={addEntry}
+          >
+            Add to list
+          </Button>
+        </div>
+      </div>
+
+      <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+        <span className="text-sm text-muted-foreground">
+          {entries.length === 0
+            ? "Nothing queued yet"
+            : `${entries.length} ${entries.length === 1 ? "task" : "tasks"} ready`}
+        </span>
+        <Button
+          disabled={entries.length === 0 || creating || uploading > 0}
+          onClick={() => void createAll()}
+        >
+          {creating ? <Loader2Icon className="animate-spin" /> : null}
+          Create {entries.length || ""}{" "}
+          {entries.length === 1 ? "task" : "tasks"}
+        </Button>
+      </div>
+    </div>
+  );
+}

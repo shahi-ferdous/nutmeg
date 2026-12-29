@@ -5,9 +5,11 @@ import { usePathname } from "next/navigation";
 import {
   CalendarClockIcon,
   FolderIcon,
+  FileSpreadsheetIcon,
   HeartIcon,
   PlusIcon,
   SettingsIcon,
+  ZapIcon,
 } from "lucide-react";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { UserMenu } from "@/components/app/user-menu";
@@ -65,6 +67,30 @@ export function AppSidebar({
                   <Link href={`/w/${workspace.slug}/my-tasks`}>
                     <CalendarClockIcon />
                     <span>My Tasks</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname === `/w/${workspace.slug}/capture`}
+                  tooltip="Quick capture"
+                >
+                  <Link href={`/w/${workspace.slug}/capture`}>
+                    <ZapIcon />
+                    <span>Quick capture</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname === `/w/${workspace.slug}/import`}
+                  tooltip="Import tasks"
+                >
+                  <Link href={`/w/${workspace.slug}/import`}>
+                    <FileSpreadsheetIcon />
+                    <span>Import tasks</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

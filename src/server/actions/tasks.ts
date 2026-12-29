@@ -5,6 +5,7 @@ import type { RichTextDoc } from "@/lib/richtext";
 import { isRichTextDoc } from "@/lib/richtext";
 import { fail, ok, runAction, type ActionResult } from "@/lib/result";
 import {
+  createTasksBatchSchema,
   createTaskLinkSchema,
   createTaskSchema,
   deleteTaskLinkSchema,
@@ -13,8 +14,10 @@ import {
 } from "@/lib/validators";
 import { requireMembership } from "@/server/auth-guard";
 import type { Task } from "@/server/db/schema";
+import { rateLimit } from "@/server/rate-limit";
 import {
   createTask,
+  createTasks,
   createTaskLink,
   deleteTask,
   deleteTaskLink,
@@ -190,5 +193,42 @@ export async function searchWorkspaceTasksAction(input: {
     const term = input.term.trim().slice(0, 80);
     if (term.length < 2) return ok([]);
     return ok(await searchTasks(ctx, term, undefined, 8));
+  });
+}
+
+/** Creates up to 200 tasks in one project at once (Quick Capture, imports). */
+export async function createTasksBatchAction(input: {
+  slug: string;
+  projectId: string;
+  statusId: string;
+  items: {
+    title: string;
+    description?: unknown;
+    taskTypeId?: string | null;
+    assigneeId?: string | null;
+    deadline?: string | null;
+    statusId?: string | null;
+  }[];
+}): Promise<ActionResult<{ id: string; title: string }[]>> {
+  return runAction(async () => {
+    const parsed = createTasksBatchSchema.parse(input);
+    const ctx = await requireMembership(input.slug);
+    if (!rateLimit(`batch-create:${ctx.user.id}`, 20, 60_000)) {
+      return fail("Too many imports. Please wait a minute.");
+    }
+    const created = await createTasks(ctx, {
+      projectId: parsed.projectId,
+      statusId: parsed.statusId,
+      items: parsed.items.map((item) => ({
+        title: item.title,
+        description: toDoc(item.description) ?? null,
+        taskTypeId: item.taskTypeId ?? null,
+        assigneeId: item.assigneeId ?? null,
+        deadline: item.deadline ?? null,
+        statusId: item.statusId ?? null,
+      })),
+    });
+    revalidatePath(`/w/${input.slug}`, "layout");
+    return ok(created.map((t) => ({ id: t.id, title: t.title })));
   });
 }

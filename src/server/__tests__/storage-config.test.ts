@@ -135,14 +135,12 @@ describe("storage configuration", () => {
     const admin = await createUser("Op");
     await grantPlatformAdmin(admin.id);
     const s3 = await import("@/test/s3-mock");
-    const spy = vi
-      .spyOn(s3.S3Client.prototype, "send")
-      .mockRejectedValueOnce(
-        Object.assign(new Error("denied SECRET-LEAK"), {
-          name: "AccessDenied",
-          $metadata: { httpStatusCode: 403 },
-        }),
-      );
+    const spy = vi.spyOn(s3.S3Client.prototype, "send").mockRejectedValueOnce(
+      Object.assign(new Error("denied SECRET-LEAK"), {
+        name: "AccessDenied",
+        $metadata: { httpStatusCode: 403 },
+      }),
+    );
     const result = await saveStorageConfig(admin.id, input());
     spy.mockRestore();
 
@@ -177,7 +175,7 @@ describe("storage configuration", () => {
   });
 
   it("only platform admins can write settings", async () => {
-    const user = await createUser("Not admin");
+    await createUser("Not admin");
     const { db } = await import("@/server/db");
     const { platformSetting } = await import("@/server/db/schema");
     await expect(

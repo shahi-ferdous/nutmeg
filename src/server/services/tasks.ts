@@ -17,6 +17,7 @@ import { RANK_STEP, rankBetween, ranksByPosition } from "@/lib/rank";
 import type { MembershipContext } from "@/server/auth-guard";
 import type { Transaction } from "@/server/db";
 import { tenantScope, withTenant } from "@/server/db/tenant";
+import { UserError } from "@/server/errors";
 import { linkEmbeddedAttachments } from "./attachment-links";
 import {
   attachment,
@@ -26,6 +27,7 @@ import {
   taskLink,
   taskType,
   user,
+  workspaceMember,
   type Task,
   type TaskLinkType,
 } from "@/server/db/schema";
@@ -331,6 +333,118 @@ export async function createTask(
       doc: created.description,
     });
 
+    return created;
+  });
+}
+
+export const MAX_BATCH_TASKS = 200;
+
+export type BatchTaskItem = {
+  title: string;
+  description?: RichTextDoc | null;
+  taskTypeId?: string | null;
+  assigneeId?: string | null;
+  deadline?: Date | null;
+  /** Defaults to the batch's `statusId`. */
+  statusId?: string | null;
+};
+
+/**
+ * Creates many tasks in one project in a single transaction (all or nothing).
+ * Ranks continue from the bottom of each column in the order given.
+ * Referenced statuses, task types and assignees are validated once.
+ */
+export async function createTasks(
+  ctx: MembershipContext,
+  input: { projectId: string; statusId: string; items: BatchTaskItem[] },
+): Promise<Task[]> {
+  if (input.items.length === 0) return [];
+  if (input.items.length > MAX_BATCH_TASKS) {
+    throw new UserError(`Create at most ${MAX_BATCH_TASKS} tasks at a time.`);
+  }
+
+  return withTenant(tenantScope(ctx), async (tx) => {
+    await assertProjectInWorkspace(tx, ctx.workspace.id, input.projectId);
+
+    const statusIds = new Set<string>([input.statusId]);
+    const typeIds = new Set<string>();
+    const assigneeIds = new Set<string>();
+    for (const item of input.items) {
+      if (item.statusId) statusIds.add(item.statusId);
+      if (item.taskTypeId) typeIds.add(item.taskTypeId);
+      if (item.assigneeId) assigneeIds.add(item.assigneeId);
+    }
+    for (const id of statusIds) {
+      await assertStatusInProject(tx, ctx.workspace.id, input.projectId, id);
+    }
+    if (typeIds.size > 0) {
+      const found = await tx
+        .select({ id: taskType.id })
+        .from(taskType)
+        .where(
+          and(
+            eq(taskType.workspaceId, ctx.workspace.id),
+            inArray(taskType.id, [...typeIds]),
+          ),
+        );
+      if (found.length !== typeIds.size) {
+        throw new UserError("One of the task types no longer exists.");
+      }
+    }
+    if (assigneeIds.size > 0) {
+      const found = await tx
+        .select({ userId: workspaceMember.userId })
+        .from(workspaceMember)
+        .where(
+          and(
+            eq(workspaceMember.workspaceId, ctx.workspace.id),
+            inArray(workspaceMember.userId, [...assigneeIds]),
+          ),
+        );
+      if (found.length !== assigneeIds.size) {
+        throw new UserError("One of the assignees is not in this workspace.");
+      }
+    }
+
+    const nextRank = new Map<string, number>();
+    const created: Task[] = [];
+    for (const item of input.items) {
+      const statusId = item.statusId ?? input.statusId;
+      let rank = nextRank.get(statusId);
+      if (rank === undefined) {
+        rank = await nextRankInColumn(
+          tx,
+          ctx.workspace.id,
+          input.projectId,
+          statusId,
+        );
+      }
+      nextRank.set(statusId, rank + RANK_STEP);
+
+      const [row] = await tx
+        .insert(task)
+        .values({
+          workspaceId: ctx.workspace.id,
+          projectId: input.projectId,
+          statusId,
+          title: item.title,
+          description: item.description ?? null,
+          taskTypeId: item.taskTypeId ?? null,
+          assigneeId: item.assigneeId ?? null,
+          deadline: item.deadline ?? null,
+          rank,
+          createdBy: ctx.user.id,
+        })
+        .returning();
+
+      await linkEmbeddedAttachments(tx, {
+        workspaceId: ctx.workspace.id,
+        taskId: row.id,
+        projectId: row.projectId,
+        doc: row.description,
+      });
+      created.push(row);
+    }
     return created;
   });
 }
