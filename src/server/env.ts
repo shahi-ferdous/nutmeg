@@ -78,14 +78,6 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 
-/** True when Cloudflare R2 credentials are present and uploads are usable. */
-export const isStorageConfigured = Boolean(
-  (env.R2_ACCOUNT_ID || env.R2_ENDPOINT) &&
-  env.R2_ACCESS_KEY_ID &&
-  env.R2_SECRET_ACCESS_KEY &&
-  env.R2_BUCKET,
-);
-
 /** The S3 endpoint, derived from the account id unless explicitly overridden. */
 export function r2Endpoint(): string {
   return (

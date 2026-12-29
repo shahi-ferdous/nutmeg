@@ -1,5 +1,13 @@
 import "server-only";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  hkdfSync,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
+import { env } from "./env";
 
 /** A high-entropy, URL-safe token for invites. */
 export function generateToken(bytes = 32): string {
@@ -16,4 +24,57 @@ export function safeEqual(a: string, b: string): boolean {
   const bufB = Buffer.from(b);
   if (bufA.length !== bufB.length) return false;
   return timingSafeEqual(bufA, bufB);
+}
+
+/* ── secrets at rest ──────────────────────────────────────────────────────── */
+
+/**
+ * AES-256-GCM key derived from BETTER_AUTH_SECRET with HKDF, so no extra
+ * secret has to be provisioned. Consequence: rotating BETTER_AUTH_SECRET makes
+ * stored secrets undecryptable, and they must be entered again.
+ */
+function secretKey(): Buffer {
+  return Buffer.from(
+    hkdfSync(
+      "sha256",
+      env.BETTER_AUTH_SECRET,
+      "nutmeg-secrets-v1",
+      "settings-encryption",
+      32,
+    ),
+  );
+}
+
+/** Encrypt a short secret for storage. Format: `v1.<iv>.<tag>.<ciphertext>`. */
+export function encryptSecret(plaintext: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", secretKey(), iv);
+  const body = Buffer.concat([
+    cipher.update(plaintext, "utf8"),
+    cipher.final(),
+  ]);
+  return [
+    "v1",
+    iv.toString("base64url"),
+    cipher.getAuthTag().toString("base64url"),
+    body.toString("base64url"),
+  ].join(".");
+}
+
+/** Inverse of `encryptSecret`. Throws if the value was tampered with or the key changed. */
+export function decryptSecret(stored: string): string {
+  const [version, iv, tag, body] = stored.split(".");
+  if (version !== "v1" || !iv || !tag || !body) {
+    throw new Error("Unrecognised secret format");
+  }
+  const decipher = createDecipheriv(
+    "aes-256-gcm",
+    secretKey(),
+    Buffer.from(iv, "base64url"),
+  );
+  decipher.setAuthTag(Buffer.from(tag, "base64url"));
+  return Buffer.concat([
+    decipher.update(Buffer.from(body, "base64url")),
+    decipher.final(),
+  ]).toString("utf8");
 }

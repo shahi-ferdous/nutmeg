@@ -16,7 +16,7 @@ export const ownerDb = postgres(adminUrlForDatabase(TEST_DATABASE_NAME), {
 
 export async function truncateAll(): Promise<void> {
   await ownerDb.unsafe(
-    'truncate table "workspace", "user", platform_admin, platform_audit_log restart identity cascade',
+    'truncate table "workspace", "user", platform_admin, platform_audit_log, platform_setting restart identity cascade',
   );
 }
 

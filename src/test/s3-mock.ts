@@ -61,6 +61,8 @@ function applyRange(body: Uint8Array, range: string): Uint8Array {
 export class S3Client {
   constructor(public config: Record<string, unknown> = {}) {}
 
+  destroy(): void {}
+
   async send(command: Command): Promise<unknown> {
     const input = command.input as Record<string, string | undefined>;
 

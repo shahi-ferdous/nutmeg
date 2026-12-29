@@ -558,6 +558,24 @@ export const platformAdmin = pgTable("platform_admin", {
 });
 
 /**
+ * Instance-wide settings managed from the operator panel (not tenant data).
+ *
+ * Currently holds the object-storage connection under the key `storage`. The
+ * app reads it to sign upload/download URLs; only a verified platform admin can
+ * write it (see migration 0014). Secrets inside `value` are encrypted.
+ */
+export const platformSetting = pgTable("platform_setting", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").$type<Record<string, unknown>>().notNull(),
+  updatedBy: text("updated_by").references(() => user.id, {
+    onDelete: "set null",
+  }),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+/**
  * Append-only record of every platform-admin action.
  *
  * Migration 0009 revokes UPDATE and DELETE on this table from the application
@@ -594,6 +612,7 @@ export type User = typeof user.$inferSelect;
 export type Workspace = typeof workspace.$inferSelect;
 export type WorkspaceStatus = Workspace["status"];
 export type PlatformAdmin = typeof platformAdmin.$inferSelect;
+export type PlatformSetting = typeof platformSetting.$inferSelect;
 export type PlatformAuditLogEntry = typeof platformAuditLog.$inferSelect;
 export type WorkspaceMember = typeof workspaceMember.$inferSelect;
 export type WorkspaceRole = WorkspaceMember["role"];

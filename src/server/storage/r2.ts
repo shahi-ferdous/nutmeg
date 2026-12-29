@@ -9,7 +9,8 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { env, isStorageConfigured, r2Endpoint } from "../env";
+import { env } from "../env";
+import { resolveStorageConfig, type StorageConfig } from "./config";
 import { StorageError } from "./errors";
 import { PRESIGN_PUT_TTL_SECONDS } from "./limits";
 
@@ -21,35 +22,45 @@ import { PRESIGN_PUT_TTL_SECONDS } from "./limits";
  * presigned URLs, so no R2 detail leaks into routes, services or components.
  */
 
-let cached: S3Client | null = null;
+/** One live S3 client per distinct connection; rebuilt when the config changes. */
+let cached: { fingerprint: string; client: S3Client } | null = null;
 
-function client(): S3Client {
-  if (!isStorageConfigured) throw new StorageError("NOT_CONFIGURED");
-  if (!cached) {
-    cached = new S3Client({
-      region: env.S3_REGION,
-      forcePathStyle: env.S3_FORCE_PATH_STYLE,
-      endpoint: r2Endpoint(),
-      credentials: {
-        accessKeyId: env.R2_ACCESS_KEY_ID!,
-        secretAccessKey: env.R2_SECRET_ACCESS_KEY!,
-      },
-    });
+export function buildS3Client(config: StorageConfig): S3Client {
+  return new S3Client({
+    region: config.region,
+    forcePathStyle: config.forcePathStyle,
+    endpoint: config.endpoint,
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+  });
+}
+
+async function active(): Promise<{ client: S3Client; bucket: string }> {
+  const config = await resolveStorageConfig();
+  if (!config) throw new StorageError("NOT_CONFIGURED");
+  const fingerprint = JSON.stringify([
+    config.endpoint,
+    config.region,
+    config.bucket,
+    config.accessKeyId,
+    config.secretAccessKey,
+    config.forcePathStyle,
+  ]);
+  if (!cached || cached.fingerprint !== fingerprint) {
+    cached = { fingerprint, client: buildS3Client(config) };
   }
-  return cached;
+  return { client: cached.client, bucket: config.bucket };
 }
 
-function bucket(): string {
-  return env.R2_BUCKET!;
+export async function assertStorageConfigured(): Promise<void> {
+  if (!(await resolveStorageConfig())) throw new StorageError("NOT_CONFIGURED");
 }
 
-export function assertStorageConfigured(): void {
-  if (!isStorageConfigured) throw new StorageError("NOT_CONFIGURED");
-}
-
-/** True when the deployment has credentials, without throwing. */
-export function storageConfigured(): boolean {
-  return isStorageConfigured;
+/** True when the deployment has a usable connection, without throwing. */
+export async function storageConfigured(): Promise<boolean> {
+  return (await resolveStorageConfig()) !== null;
 }
 
 function isNotFound(error: unknown): boolean {
@@ -93,11 +104,12 @@ export async function generateUploadUrl(
   contentLength: number,
   ttl: number = PRESIGN_PUT_TTL_SECONDS,
 ): Promise<string> {
+  const { client, bucket } = await active();
   try {
     return await getSignedUrl(
-      client(),
+      client,
       new PutObjectCommand({
-        Bucket: bucket(),
+        Bucket: bucket,
         Key: key,
         ContentType: contentType,
         ContentLength: contentLength,
@@ -114,11 +126,12 @@ export async function generateDownloadUrl(
   key: string,
   options: { filename?: string; ttl?: number } = {},
 ): Promise<string> {
+  const { client, bucket } = await active();
   try {
     return await getSignedUrl(
-      client(),
+      client,
       new GetObjectCommand({
-        Bucket: bucket(),
+        Bucket: bucket,
         Key: key,
         // Object keys are UUIDs and never reused, so the browser may cache the
         // bytes indefinitely. Set at read time so no client header is needed.
@@ -142,10 +155,11 @@ export async function putObject(
   body: Uint8Array,
   contentType: string,
 ): Promise<void> {
+  const { client, bucket } = await active();
   try {
-    await client().send(
+    await client.send(
       new PutObjectCommand({
-        Bucket: bucket(),
+        Bucket: bucket,
         Key: key,
         Body: body,
         ContentType: contentType,
@@ -158,9 +172,10 @@ export async function putObject(
 }
 
 export async function headObject(key: string): Promise<ObjectMetadata | null> {
+  const { client, bucket } = await active();
   try {
-    const result = await client().send(
-      new HeadObjectCommand({ Bucket: bucket(), Key: key }),
+    const result = await client.send(
+      new HeadObjectCommand({ Bucket: bucket, Key: key }),
     );
     return {
       size: result.ContentLength ?? 0,
@@ -182,10 +197,11 @@ export async function getObjectHead(
   key: string,
   bytes = 16,
 ): Promise<Uint8Array | null> {
+  const { client, bucket } = await active();
   try {
-    const result = await client().send(
+    const result = await client.send(
       new GetObjectCommand({
-        Bucket: bucket(),
+        Bucket: bucket,
         Key: key,
         Range: `bytes=0-${Math.max(bytes - 1, 0)}`,
       }),
@@ -200,10 +216,9 @@ export async function getObjectHead(
 
 /** Idempotent: a missing object is treated as already deleted. */
 export async function deleteObject(key: string): Promise<void> {
+  const { client, bucket } = await active();
   try {
-    await client().send(
-      new DeleteObjectCommand({ Bucket: bucket(), Key: key }),
-    );
+    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
   } catch (error) {
     if (isNotFound(error)) return;
     throw new StorageError("DELETE_FAILED", String(error));
@@ -220,10 +235,11 @@ export async function listObjects(
   prefix: string,
   continuationToken?: string,
 ): Promise<{ objects: ListedObject[]; nextToken: string | null }> {
+  const { client, bucket } = await active();
   try {
-    const result = await client().send(
+    const result = await client.send(
       new ListObjectsV2Command({
-        Bucket: bucket(),
+        Bucket: bucket,
         Prefix: prefix,
         ContinuationToken: continuationToken,
         MaxKeys: 1000,
@@ -248,11 +264,12 @@ export async function copyObject(
   fromKey: string,
   toKey: string,
 ): Promise<void> {
+  const { client, bucket } = await active();
   try {
-    await client().send(
+    await client.send(
       new CopyObjectCommand({
-        Bucket: bucket(),
-        CopySource: `${bucket()}/${fromKey}`,
+        Bucket: bucket,
+        CopySource: `${bucket}/${fromKey}`,
         Key: toKey,
       }),
     );

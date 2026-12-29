@@ -10,6 +10,13 @@ import { recordAdminAction } from "./audit";
 import { clearElevation, issueElevation } from "./elevation";
 import { requireElevatedAdmin, requirePlatformAdmin } from "./guard";
 import {
+  clearStorageConfig,
+  saveStorageConfig,
+  storageConfigInput,
+  testStorageConfig,
+} from "./storage-config";
+import type { ProbeResult } from "@/server/storage/probe";
+import {
   runStorageSelfTest,
   setWorkspaceSuspended,
   type SelfTestResult,
@@ -19,8 +26,8 @@ import {
  * The only server actions the admin panel has.
  *
  * Note what is absent: nothing here can read a tenant's files, tasks or
- * projects, nothing can act as another user, and nothing can touch the R2
- * credentials. The panel is read-only over tenant data apart from suspension.
+ * projects, nothing can act as another user, and nothing can read the storage
+ * credentials back (they can only be replaced). The panel is read-only over tenant data apart from suspension.
  */
 
 /**
@@ -158,5 +165,66 @@ export async function storageSelfTestAction(): Promise<
     });
 
     return ok(result);
+  });
+}
+
+/* Storage configuration ---------------------------------------------------- */
+
+export async function testStorageConnectionAction(
+  input: unknown,
+): Promise<ActionResult<ProbeResult>> {
+  return runAction(async () => {
+    const admin = await requireElevatedAdmin();
+    if (!rateLimit(`admin-storage-test:${admin.id}`, 10, 60_000)) {
+      return fail("Too many tests. Please wait a minute.");
+    }
+    const parsed = storageConfigInput.safeParse(input);
+    if (!parsed.success)
+      return fail(parsed.error.issues[0]?.message ?? "Invalid input");
+    return ok(await testStorageConfig(admin.id, parsed.data));
+  });
+}
+
+export async function saveStorageConfigAction(
+  input: unknown,
+): Promise<ActionResult<ProbeResult>> {
+  return runAction(async () => {
+    const admin = await requireElevatedAdmin();
+    if (!rateLimit(`admin-storage-save:${admin.id}`, 5, 60_000)) {
+      return fail("Too many attempts. Please wait a minute.");
+    }
+    const parsed = storageConfigInput.safeParse(input);
+    if (!parsed.success)
+      return fail(parsed.error.issues[0]?.message ?? "Invalid input");
+    const result = await saveStorageConfig(admin.id, parsed.data);
+    if (result.ok) {
+      await recordAdminAction({
+        actorId: admin.id,
+        action: "storage.config_update",
+        targetType: "storage",
+        // Never the secret.
+        metadata: {
+          provider: parsed.data.provider,
+          endpoint: parsed.data.endpoint,
+          bucket: parsed.data.bucket,
+        },
+      });
+    }
+    return ok(result);
+  });
+}
+
+export async function clearStorageConfigAction(): Promise<
+  ActionResult<undefined>
+> {
+  return runAction(async () => {
+    const admin = await requireElevatedAdmin();
+    await clearStorageConfig(admin.id);
+    await recordAdminAction({
+      actorId: admin.id,
+      action: "storage.config_clear",
+      targetType: "storage",
+    });
+    return ok();
   });
 }

@@ -174,7 +174,7 @@ export async function createUploadTicket(
   ctx: MembershipContext,
   input: { filename: string; contentType: string; size: number },
 ): Promise<UploadTicket> {
-  assertStorageConfigured();
+  await assertStorageConfigured();
   assertWorkspaceActive(ctx);
 
   const image = validateImageUpload(input);
@@ -258,7 +258,7 @@ export async function confirmUpload(
     height?: number | null;
   },
 ): Promise<ConfirmResult> {
-  assertStorageConfigured();
+  await assertStorageConfigured();
   assertWorkspaceActive(ctx);
 
   return withTenant(tenantScope(ctx), async (tx) => {
@@ -770,7 +770,7 @@ export type BucketReconciliation = {
 export async function reconcileWithBucket(
   ctx: MembershipContext,
 ): Promise<BucketReconciliation> {
-  assertStorageConfigured();
+  await assertStorageConfigured();
 
   const prefix = `workspaces/${ctx.workspace.id}/files/`;
   const bucketKeys = new Set<string>();

@@ -92,6 +92,20 @@
       "when": 1798527226936,
       "tag": "0012_task_comment_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798527774285,
+      "tag": "0013_platform_setting",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798527774956,
+      "tag": "0014_platform_setting_rls",
+      "breakpoints": true
     }
   ]
 }

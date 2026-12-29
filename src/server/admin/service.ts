@@ -9,7 +9,7 @@ import {
   type WorkspaceStatus,
 } from "@/server/db/schema";
 import { withPlatformAdmin } from "@/server/db/tenant";
-import { env, r2Endpoint } from "@/server/env";
+import { resolveStorage } from "@/server/storage/config";
 import { StorageError } from "@/server/storage/errors";
 import {
   deleteObject,
@@ -322,28 +322,30 @@ export async function listRecentActions(
 
 export type StorageHealth = {
   configured: boolean;
+  /** Where the active connection comes from. */
+  source: "admin" | "env" | null;
+  /** Set when a saved configuration exists but cannot be used. */
+  problem: string | null;
   bucket: string | null;
-  accountId: string | null;
   endpointHost: string | null;
   lastActionAt: Date | null;
   lastAction: string | null;
 };
 
 /**
- * Credential status for the panel.
- *
- * Reports only non-secret facts. There is deliberately no function anywhere that
- * returns the access key or secret — they exist solely inside the R2 module.
+ * Connection status for the panel. Reports only non-secret facts: nothing here
+ * returns the access key or secret.
  */
 export async function getStorageHealth(
   adminUserId: string,
 ): Promise<StorageHealth> {
-  const configured = storageConfigured();
+  const resolution = await resolveStorage();
+  const config = resolution.status === "ok" ? resolution.config : null;
 
   let endpointHost: string | null = null;
-  if (configured) {
+  if (config) {
     try {
-      endpointHost = new URL(r2Endpoint()).host;
+      endpointHost = new URL(config.endpoint).host;
     } catch {
       endpointHost = null;
     }
@@ -353,9 +355,10 @@ export async function getStorageHealth(
   const last = recent.find((row) => row.action === "storage.self_test") ?? null;
 
   return {
-    configured,
-    bucket: configured ? (env.R2_BUCKET ?? null) : null,
-    accountId: configured ? (env.R2_ACCOUNT_ID ?? null) : null,
+    configured: config !== null,
+    source: config?.source ?? null,
+    problem: resolution.status === "broken" ? resolution.reason : null,
+    bucket: config?.bucket ?? null,
     endpointHost,
     lastActionAt: last?.createdAt ?? null,
     lastAction: last?.action ?? null,
@@ -379,14 +382,15 @@ export async function runStorageSelfTest(): Promise<SelfTestResult> {
   const key = `_healthcheck/${crypto.randomUUID()}.txt`;
   const payload = new TextEncoder().encode("nutmeg storage self-test");
 
-  if (!storageConfigured()) {
+  if (!(await storageConfigured())) {
     return {
       ok: false,
       steps: [
         {
           step: "configured",
           ok: false,
-          detail: "R2_* environment variables are not set for this deployment.",
+          detail:
+            "No storage connection is configured. Set one up under Storage in this panel.",
         },
       ],
     };

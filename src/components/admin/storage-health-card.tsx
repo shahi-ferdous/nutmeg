@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -47,8 +48,9 @@ export function StorageHealthCard({ health }: { health: StorageHealth }) {
             Object storage
           </h2>
           <p className="text-sm text-muted-foreground">
-            Credentials are read from the environment only. They are never
-            stored in the database and never sent to the browser.
+            Credentials are never sent to the browser. They come from the
+            settings saved in this panel (stored encrypted) or, if none are
+            saved, from the server environment.
           </p>
         </div>
         <Badge variant={health.configured ? "secondary" : "destructive"}>
@@ -62,9 +64,13 @@ export function StorageHealthCard({ health }: { health: StorageHealth }) {
           <dd className="truncate font-mono text-xs">{health.bucket ?? "—"}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">Account</dt>
+          <dt className="text-xs text-muted-foreground">Source</dt>
           <dd className="truncate font-mono text-xs">
-            {health.accountId ?? "—"}
+            {health.source === "admin"
+              ? "Admin panel"
+              : health.source === "env"
+                ? "Environment"
+                : "—"}
           </dd>
         </div>
         <div>
@@ -75,7 +81,16 @@ export function StorageHealthCard({ health }: { health: StorageHealth }) {
         </div>
       </dl>
 
+      {health.problem ? (
+        <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+          {health.problem}
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-3">
+        <Button asChild size="sm">
+          <Link href="/admin/storage">Configure</Link>
+        </Button>
         <Button
           variant="outline"
           size="sm"

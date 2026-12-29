@@ -16,6 +16,8 @@ export type AdminAction =
   | "workspace.suspend"
   | "workspace.resume"
   | "storage.self_test"
+  | "storage.config_update"
+  | "storage.config_clear"
   | "admin.unlock";
 
 export async function recordAdminAction(input: {
