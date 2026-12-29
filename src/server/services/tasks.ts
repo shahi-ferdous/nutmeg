@@ -664,28 +664,49 @@ export async function getTaskDetail(
   });
 }
 
-/** Lightweight search used by the task-link picker. */
+export type TaskSearchResult = {
+  id: string;
+  title: string;
+  projectId: string;
+  projectName: string;
+  statusName: string;
+};
+
+/**
+ * Title search across the workspace. Used by the task-link picker (which
+ * excludes the open task) and by the command palette.
+ */
 export async function searchTasks(
   ctx: MembershipContext,
   term: string,
-  excludeTaskId: string,
-): Promise<{ id: string; title: string; projectId: string }[]> {
+  excludeTaskId?: string,
+  limit = 20,
+): Promise<TaskSearchResult[]> {
+  // `%`/`_` are LIKE wildcards; backslash is the escape character.
+  const pattern = "%" + term.replace(/[\\%_]/g, "") + "%";
   return withTenant(tenantScope(ctx), (tx) =>
     tx
-      .select({ id: task.id, title: task.title, projectId: task.projectId })
+      .select({
+        id: task.id,
+        title: task.title,
+        projectId: task.projectId,
+        projectName: project.name,
+        statusName: status.name,
+      })
       .from(task)
+      .innerJoin(project, eq(project.id, task.projectId))
+      .innerJoin(status, eq(status.id, task.statusId))
       .where(
         and(
           eq(task.workspaceId, ctx.workspace.id),
           isNull(task.deletedAt),
-          sql`${task.id} <> ${excludeTaskId}`,
-          term
-            ? sql`${task.title} ilike ${"%" + term.replace(/[%_]/g, "") + "%"}`
-            : undefined,
+          isNull(project.archivedAt),
+          excludeTaskId ? sql`${task.id} <> ${excludeTaskId}` : undefined,
+          term ? sql`${task.title} ilike ${pattern}` : undefined,
         ),
       )
       .orderBy(desc(task.updatedAt))
-      .limit(20),
+      .limit(limit),
   );
 }
 

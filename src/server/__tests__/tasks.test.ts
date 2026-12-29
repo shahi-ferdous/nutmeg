@@ -196,4 +196,54 @@ describe("tasks", () => {
     const results = await searchTasks(ctx, "Alpha", alpha.id);
     expect(results.map((task) => task.title)).toEqual(["Alphabet"]);
   });
+
+  it("workspace search spans projects, hides deleted tasks and other workspaces", async () => {
+    const { ctx, project, statuses } = await setup();
+    const other = await createProject(ctx, { name: "Backend" });
+    const otherStatuses = await listStatuses(ctx, other.id);
+
+    const kept = await createTask(ctx, {
+      projectId: project.id,
+      statusId: statuses[0].id,
+      title: "Login page crashes",
+    });
+    await createTask(ctx, {
+      projectId: other.id,
+      statusId: otherStatuses[0].id,
+      title: "Login API returns 500",
+    });
+    const removed = await createTask(ctx, {
+      projectId: project.id,
+      statusId: statuses[0].id,
+      title: "Login typo",
+    });
+    await deleteTask(ctx, removed.id);
+
+    // Same title in a different workspace must never show up.
+    const stranger = await setup();
+    await createTask(stranger.ctx, {
+      projectId: stranger.project.id,
+      statusId: stranger.statuses[0].id,
+      title: "Login secret",
+    });
+
+    const results = await searchTasks(ctx, "login");
+    expect(results.map((task) => task.title).sort()).toEqual([
+      "Login API returns 500",
+      "Login page crashes",
+    ]);
+    const hit = results.find((task) => task.id === kept.id);
+    expect(hit?.projectName).toBe(project.name);
+    expect(hit?.statusName).toBe(statuses[0].name);
+  });
+
+  it("search ignores LIKE wildcards in the term", async () => {
+    const { ctx, project, statuses } = await setup();
+    await createTask(ctx, {
+      projectId: project.id,
+      statusId: statuses[0].id,
+      title: "Anything",
+    });
+    expect(await searchTasks(ctx, "%")).toHaveLength(1);
+  });
 });

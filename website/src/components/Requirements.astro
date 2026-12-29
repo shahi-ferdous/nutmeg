@@ -1,0 +1,52 @@
+---
+// System requirements, shared by the landing page and the install guide.
+const { compact = false } = Astro.props;
+---
+<div class="req">
+  <h3>Server</h3>
+  <table>
+    <tbody>
+      <tr><th>Operating system</th><td>Any 64-bit Linux that runs Docker (Ubuntu 22.04+ or Debian 12+ recommended). Intel/AMD (x86_64) and ARM (arm64) are both supported.</td></tr>
+      <tr><th>CPU</th><td>1 vCPU minimum, 2 recommended</td></tr>
+      <tr><th>Memory</th><td>1 GB RAM minimum, 2 GB recommended. Add 2 GB of swap on small servers.</td></tr>
+      <tr><th>Disk</th><td>10 GB free minimum. Database growth is small; images and attachments live in your storage bucket, not on the server.</td></tr>
+      <tr><th>Network</th><td>Ports 80 and 443 free for the built-in HTTPS proxy (or an existing reverse proxy you point at Nutmeg). Outbound internet to pull images and download releases.</td></tr>
+      <tr><th>Domain</th><td>Optional but recommended: an <code>A</code> record pointing at the server gives you automatic HTTPS. Without one, Nutmeg runs on plain HTTP.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Software for the Docker install (recommended)</h3>
+  <table>
+    <tbody>
+      <tr><th>Docker Engine</th><td>Version 24 or newer, with the <strong>Compose v2</strong> plugin (<code>docker compose</code>)</td></tr>
+      <tr><th>Everything else</th><td>Bundled. The release pulls PostgreSQL 17, the Node.js app and Caddy as containers. You do not install Postgres, Node.js or a web server yourself.</td></tr>
+    </tbody>
+  </table>
+
+  {!compact && (
+    <>
+      <h3>Software for a manual install (no Docker)</h3>
+      <table>
+        <tbody>
+          <tr><th>Node.js</th><td>24 (LTS)</td></tr>
+          <tr><th>pnpm</th><td>Version 12 (from <code>corepack enable</code>)</td></tr>
+          <tr><th>PostgreSQL</th><td>15 or newer. Migrations need an owner role that can create roles, because Nutmeg runs as a restricted <code>nutmeg_app</code> role so row-level security applies.</td></tr>
+          <tr><th>Reverse proxy</th><td>Caddy, nginx or similar, for HTTPS and the <code>/admin</code> IP restriction</td></tr>
+          <tr><th>Build memory</th><td>About 2 GB RAM while running <code>pnpm build</code></td></tr>
+        </tbody>
+      </table>
+    </>
+  )}
+
+  <h3>Optional services</h3>
+  <table>
+    <tbody>
+      <tr><th>Object storage</th><td>Any S3-compatible bucket (Cloudflare R2, AWS S3, MinIO, Backblaze B2) for image uploads and screenshots. Without it everything else works; uploads are simply off.</td></tr>
+      <tr><th>Email (SMTP)</th><td>For password-reset and account emails. Without it, messages are printed to the app log.</td></tr>
+      <tr><th>Sign-in providers</th><td>A Google and/or GitHub OAuth app, if you want social sign-in</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Browsers</h3>
+  <p>The current version of Chrome, Edge, Firefox or Safari. Nutmeg is responsive and works on phones and tablets.</p>
+</div>

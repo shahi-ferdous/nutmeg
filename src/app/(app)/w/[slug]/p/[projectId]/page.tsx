@@ -36,6 +36,13 @@ export default async function ProjectPage(
   ]);
 
   const view = searchParams.view === "list" ? "list" : "board";
+  const taskParam =
+    typeof searchParams.task === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      searchParams.task,
+    )
+      ? searchParams.task
+      : null;
 
   return (
     <div className="flex h-svh flex-col">
@@ -66,6 +73,7 @@ export default async function ProjectPage(
             }))}
             taskTypes={taskTypes}
             view={view}
+            openTaskId={taskParam}
           />
         )}
       </div>

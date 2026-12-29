@@ -22,6 +22,7 @@ export function ProjectView({
   members,
   taskTypes,
   view,
+  openTaskId = null,
 }: {
   slug: string;
   statuses: Status[];
@@ -29,13 +30,18 @@ export function ProjectView({
   members: BoardMember[];
   taskTypes: TaskType[];
   view: "board" | "list";
+  /** From `?task=`: open this task's panel (search results link here). */
+  openTaskId?: string | null;
 }) {
   const router = useRouter();
   const [columns, setColumns] = useState<BoardColumns>(() =>
     groupTasks(tasks, statuses),
   );
   const [seed, setSeed] = useState({ tasks, statuses });
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(
+    openTaskId,
+  );
+  const [seenOpenTaskId, setSeenOpenTaskId] = useState(openTaskId);
   const [createFor, setCreateFor] = useState<string | null>(null);
   const [currentView, setCurrentView] = useState(view);
 
@@ -46,7 +52,26 @@ export function ProjectView({
     setColumns(groupTasks(tasks, statuses));
   }
 
+  // A new `?task=` (e.g. picked from the search palette while already on this
+  // project) opens that task. Adjusting state during render, as above.
+  if (seenOpenTaskId !== openTaskId) {
+    setSeenOpenTaskId(openTaskId);
+    if (openTaskId) setSelectedTaskId(openTaskId);
+  }
+
   const allTasks = Object.values(columns).flat();
+
+  function closeTask() {
+    setSelectedTaskId(null);
+    if (new URLSearchParams(window.location.search).has("task")) {
+      const params = new URLSearchParams(window.location.search);
+      params.delete("task");
+      const query = params.toString();
+      router.replace(query ? `?${query}` : window.location.pathname, {
+        scroll: false,
+      });
+    }
+  }
 
   const revert = useCallback(() => {
     setColumns(groupTasks(tasks, statuses));
@@ -186,7 +211,7 @@ export function ProjectView({
         statuses={statuses}
         members={members}
         taskTypes={taskTypes}
-        onClose={() => setSelectedTaskId(null)}
+        onClose={closeTask}
         onUpdated={handleTaskUpdated}
         onDeleted={handleTaskDeleted}
       />

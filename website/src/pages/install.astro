@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import { RELEASES } from "../config";
+import Requirements from "../components/Requirements.astro";
 const c = {
   docker: `curl -fsSL https://get.docker.com | sh
 docker compose version`,
@@ -111,12 +112,10 @@ docker compose down -v     # DELETE all data too`,
     <h1>Installation guide</h1>
     <p>This guide installs Nutmeg on a Linux server with Docker. It takes about ten minutes.</p>
 
-    <h2 id="requirements">1. Requirements</h2>
-    <ul>
-      <li>A Linux server (Ubuntu 22.04+/Debian 12+ recommended) with 1 vCPU, 1 GB RAM and 10 GB disk. Nutmeg ships as prebuilt images, so nothing is compiled on your server.</li>
-      <li>Docker Engine with the Compose v2 plugin.</li>
-      <li>Optional but recommended: a domain name, with ports 80 and 443 open.</li>
-    </ul>
+    <h2 id="requirements">1. System requirements</h2>
+    <p>Check these before you start. If you only want to try Nutmeg, a small VPS with Docker is all you need.</p>
+    <Requirements />
+    <p>If Docker is not installed yet, the official script installs it and the Compose plugin:</p>
 <pre><code>{c.docker}</code></pre>
 
     <h2 id="download">2. Download and extract</h2>

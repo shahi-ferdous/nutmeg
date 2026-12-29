@@ -23,6 +23,7 @@ import {
   searchTasks,
   updateTask,
   type TaskDetail,
+  type TaskSearchResult,
 } from "@/server/services/tasks";
 
 function toDoc(value: unknown): RichTextDoc | null | undefined {
@@ -167,7 +168,7 @@ export async function searchTasksAction(input: {
   slug: string;
   term: string;
   excludeTaskId: string;
-}): Promise<ActionResult<{ id: string; title: string; projectId: string }[]>> {
+}): Promise<ActionResult<TaskSearchResult[]>> {
   return runAction(async () => {
     const ctx = await requireMembership(input.slug);
     const results = await searchTasks(
@@ -176,5 +177,18 @@ export async function searchTasksAction(input: {
       input.excludeTaskId,
     );
     return ok(results);
+  });
+}
+
+/** Workspace-wide title search for the command palette. */
+export async function searchWorkspaceTasksAction(input: {
+  slug: string;
+  term: string;
+}): Promise<ActionResult<TaskSearchResult[]>> {
+  return runAction(async () => {
+    const ctx = await requireMembership(input.slug);
+    const term = input.term.trim().slice(0, 80);
+    if (term.length < 2) return ok([]);
+    return ok(await searchTasks(ctx, term, undefined, 8));
   });
 }
