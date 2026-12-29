@@ -9,7 +9,10 @@ import Base from "../layouts/Base.astro";
       <li><strong>Projects with custom statuses</strong> grouped into categories, shown as a drag-and-drop board or a list.</li>
       <li><strong>Rich-text task descriptions</strong> (Tiptap) with pasted and dropped images, stored as JSON, never raw HTML.</li>
       <li><strong>Task types, deadlines and assignees</strong>, plus links between tasks for dependencies and relations.</li>
-      <li><strong>My tasks</strong> view and a command palette for quick navigation.</li>
+      <li><strong>Comments with screenshots</strong> on every task.</li>
+      <li><strong>Quick capture</strong>: paste screenshots, links and notes and turn each into a task, with a default project and assignee. Built for QA and product owners.</li>
+      <li><strong>Spreadsheet import</strong> from Excel or CSV, with column matching and a review step.</li>
+      <li><strong>My tasks</strong> view and a command palette that finds tasks, projects and settings.</li>
       <li>Light and dark themes.</li>
     </ul>
     <h2>Teams</h2>
@@ -18,9 +21,14 @@ import Base from "../layouts/Base.astro";
       <li><strong>Invite links</strong> that expire, cap their uses and can be revoked. Tokens are stored hashed.</li>
       <li>Optional per-workspace <strong>member cap</strong> and <strong>storage quota</strong> you control.</li>
     </ul>
+    <h2>Connect your AI tools</h2>
+    <ul>
+      <li>A built-in <a href="/docs/mcp/">MCP server</a> lets Claude, Cursor and other tools create, search, comment on and update tasks, using workspace API tokens you can scope to read-only and revoke.</li>
+    </ul>
     <h2>Security</h2>
     <ul>
       <li><strong>Row-level security</strong> in PostgreSQL isolates every workspace at the database layer.</li>
+      <li>Storage can be configured from the operator panel; the secret key is <strong>encrypted at rest</strong> and never sent back to the browser.</li>
       <li>Attachments in a <strong>private bucket</strong>, uploaded with short-lived presigned URLs; size and magic-number checks reject disguised files.</li>
       <li>Email/password sign-in with optional <strong>Google and GitHub OAuth</strong>; rate limiting on sensitive routes.</li>
       <li>An <strong>operator panel</strong> gated by a platform-admin role, TOTP, password re-confirmation and an IP allowlist, with an append-only audit log.</li>
@@ -34,7 +42,7 @@ import Base from "../layouts/Base.astro";
       <li>MIT license, no telemetry.</li>
     </ul>
     <h2>Not built yet</h2>
-    <p>Realtime sync, subtasks, notifications and activity feeds, and emailed invites are not in the first release — invites are shareable links.</p>
+    <p>Realtime sync, subtasks, notifications and @mentions, and emailed invites are not built yet. Comments refresh every few seconds, and invites are shareable links.</p>
     <p><a class="btn" href="/install/">Install Nutmeg</a></p>
   </div>
 </Base>

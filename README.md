@@ -1,7 +1,8 @@
 # Nutmeg
 
 Open-source, self-hosted project and task management. Boards and lists, rich
-task descriptions with pasted images, multiple workspaces with roles and invite
+task descriptions and comments with pasted images, quick capture and spreadsheet
+import for bulk task entry, an MCP server for AI tools, multiple workspaces with roles and invite
 links, and database-level tenant isolation. MIT licensed, no telemetry.
 
 Website and install guide: <https://nutmeg.remotely.life>
@@ -254,7 +255,8 @@ STORAGE_PRESIGN_GET_TTL="3600"    # 1 hour; max 604800 (7 days)
 `https://{ACCOUNT_ID}.r2.cloudflarestorage.com`. Leave it blank unless you are
 using a non-standard endpoint (a different S3-compatible host).
 
-When the `R2_*` variables are unset, uploads are disabled with a clear error and
+You can instead enter these in the operator panel (see [Storage settings](#storage-settings)).
+When neither is set, uploads are disabled with a clear error and
 the app runs normally — so local development needs no credentials. The rest of
 the app (tasks, boards, members) is unaffected.
 
@@ -362,6 +364,17 @@ presigned URLs.
 > only in `src/server/storage/r2.ts`, which is the single module that imports the
 > AWS SDK. Only presigned URLs ever reach the browser.
 
+## MCP and API tokens
+
+Workspace admins create tokens under **Settings → Integrations**. The MCP
+endpoint is `POST /api/mcp` (Streamable HTTP, stateless) with
+`Authorization: Bearer nmg_…`. A token acts as its creator inside one
+workspace, may be read-only, can expire and can be revoked; only its SHA-256
+hash is stored. Tools: `list_projects`, `get_project_context`, `create_task`,
+`create_tasks`, `search_tasks`, `add_comment`, `update_task`. Projects,
+statuses, types and people are referred to by name. Writes are recorded in the
+workspace audit log with the token's name. See <https://nutmeg.remotely.life/docs/mcp/>.
+
 ## Operator panel
 
 A cross-tenant panel at `/admin` for monitoring workspaces, storage and members,
@@ -458,19 +471,23 @@ Nothing is deleted, no storage is released, and the owner's account is untouched
 — they simply cannot open that workspace. Resuming restores everything exactly
 as it was. A reason can be recorded and is shown to the members.
 
-### Credentials are not managed here
+### Storage settings
 
-R2 credentials live **only** in the environment. The panel shows a read-only
-health card — configured or not, bucket, account, endpoint, and a self-test that
-really writes, stats, reads and deletes a throwaway object — and there is no
-function anywhere that can return a key.
+**Storage** in the panel (`/admin/storage`) configures the S3-compatible bucket
+for the whole instance: provider preset, endpoint, bucket, region, keys and
+path-style addressing. **Test connection** writes, stats, reads and deletes a
+throwaway object and reports which step failed; **Test and save** saves only
+after that passes. A saved configuration takes precedence over the `R2_*`
+environment variables, and **Remove saved configuration** falls back to them.
 
-The reasoning: the database is the asset most likely to be exfiltrated, so
-keeping the bucket keys out of it means a total database compromise leaks tenant
-metadata but gives no access to anyone's stored objects. A panel that can decrypt
-a secret is also one XSS or careless log line away from leaking it; a panel that
-never holds it cannot. And you would not remove the env secret anyway — DB-stored
-credentials would need an encryption key, which lives in env.
+The secret key is write-only. It is encrypted (AES-256-GCM, key derived from
+`BETTER_AUTH_SECRET`) before it reaches the database and no function returns it
+to the browser; leaving the field blank keeps the saved one. The trade-off to
+know about: anyone holding both a database dump and `BETTER_AUTH_SECRET` can
+decrypt it, and rotating `BETTER_AUTH_SECRET` makes the saved secret unreadable
+(the panel says so and asks for it again). If you would rather keep bucket keys
+out of the database entirely, leave the panel empty and use the environment.
+Saving and removing are recorded in the audit log, without the secret.
 
 ### Audit log
 
@@ -517,10 +534,11 @@ drizzle/                      SQL migrations, including RLS policies
 
 ## Not built yet
 
+- comment notifications and @mentions (comments refresh by polling)
 - live realtime sync (v1 is optimistic UI only)
 - subtasks (tasks are flat; relationships are links)
 - email delivery of invites (invite links only; SMTP is used for auth emails)
-- notifications and digests, and a task activity feed
+- digests and a task activity feed
 - nonce-based CSP and image thumbnails
 - a scheduled storage reconciliation job (`Compare with storage` is on demand)
 

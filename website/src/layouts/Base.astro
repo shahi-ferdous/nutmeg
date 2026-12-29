@@ -9,7 +9,7 @@ interface Props { title: string; description?: string; wide?: boolean }
 const { title, description = "Nutmeg is a free, open-source project and task manager you host on your own server.", wide } = Astro.props;
 const path = Astro.url.pathname;
 const full = title === "Nutmeg" ? title : `${title} · Nutmeg`;
-const links = [["/features/", "Features"],["/install/", "Install"],["/docs/configuration/", "Configuration"],["/download/", "Download"],["/security/", "Security"]];
+const links = [["/features/", "Features"],["/install/", "Install"],["/docs/configuration/", "Configuration"],["/docs/mcp/", "MCP"],["/download/", "Download"],["/security/", "Security"]];
 ---
 <!doctype html>
 <html lang="en">

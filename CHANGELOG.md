@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.0
+
+**New**
+
+- **Task comments** with pasted screenshots, edit and delete, shown under each task.
+- **Description when creating a task**: an optional, collapsed "Add description" section with image paste.
+- **Quick capture** (`/w/<workspace>/capture`): paste screenshots, links and notes, pick a project and default assignee, and turn each message into a task. Understands `Bug:` prefixes, `@name` and `due fri`.
+- **Spreadsheet import** (`/w/<workspace>/import`): create tasks from an `.xlsx` or `.csv` file, with column matching, a review step and a download of rows that failed. Files are read in the browser.
+- **Storage settings in the operator panel** (`/admin/storage`): set up an S3-compatible bucket without editing `.env`, with a connection test. The secret is encrypted in the database and never shown again. If nothing is saved there, the `R2_*` variables are used as before.
+- **MCP server** (`/api/mcp`) and workspace API tokens (Settings → Integrations) so Claude, Cursor and other tools can create, search, comment on and update tasks. Tokens act as their creator in one workspace, can be read-only, expire and can be revoked.
+- Search (⌘K) now finds tasks and opens them directly (`?task=<id>` deep links).
+- Website: system requirements section.
+
+**Fixed**
+
+- ⌘K search crashed with "Something went wrong".
+- Saving a description or comment containing an image failed.
+- The Content-Security-Policy is now set per request, so a bucket endpoint configured at runtime (MinIO, S3, or saved in the operator panel) is allowed. Previously it was fixed at image build time, which blocked uploads for self-hosters on the prebuilt image.
+
+**Upgrading:** run `./scripts/update.sh`. Five new database migrations apply automatically. Changing `BETTER_AUTH_SECRET` makes a storage secret saved in the operator panel unreadable; enter it again there.
+
 ## 0.1.4
 
 - `setup.sh` and `update.sh` no longer flood non-interactive output with image-pull progress.

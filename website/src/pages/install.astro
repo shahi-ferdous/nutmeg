@@ -5,7 +5,7 @@ import Requirements from "../components/Requirements.astro";
 const c = {
   docker: `curl -fsSL https://get.docker.com | sh
 docker compose version`,
-  extract: `VERSION=0.1.4   # use the latest version from the releases page
+  extract: `VERSION=0.2.0   # use the latest version from the releases page
 curl -fsSLO https://github.com/shahi-ferdous/nutmeg/releases/download/v$VERSION/nutmeg-$VERSION.tar.gz
 curl -fsSLO https://github.com/shahi-ferdous/nutmeg/releases/download/v$VERSION/nutmeg-$VERSION.tar.gz.sha256
 sha256sum -c nutmeg-$VERSION.tar.gz.sha256   # should print: OK
@@ -171,6 +171,7 @@ docker compose down -v     # DELETE all data too`,
     <p>Browsers upload directly to the bucket, so add a CORS rule for your site's address:</p>
 <pre><code>{c.cors}</code></pre>
     <p>Apply with <code>docker compose up -d</code>.</p>
+    <p><strong>Prefer a form?</strong> Skip the variables: sign in to <code>/admin</code> and open <strong>Storage</strong>. Pick your provider, enter the endpoint, bucket and keys, and press <em>Test connection</em>. The secret key is encrypted in the database and never shown again. A configuration saved there takes precedence over <code>.env</code>; removing it falls back to <code>.env</code>.</p>
 
     <h2 id="email">8. Email (optional)</h2>
     <p>Used for account emails such as password resets. If blank, messages are printed to the app log.</p>
