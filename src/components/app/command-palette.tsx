@@ -6,8 +6,10 @@ import {
   CalendarClockIcon,
   CircleDotIcon,
   FolderIcon,
+  FileSpreadsheetIcon,
   LayoutGridIcon,
   SettingsIcon,
+  ZapIcon,
 } from "lucide-react";
 import {
   CommandDialog,
@@ -84,9 +86,8 @@ export function CommandPalette({
     };
   }, [open, term, workspace.slug]);
 
-  const tasks = term.length >= 2 && taskResults.term === term
-    ? taskResults.items
-    : [];
+  const tasks =
+    term.length >= 2 && taskResults.term === term ? taskResults.items : [];
 
   // cmdk's own filtering is off (it would hide server results), so match the
   // static entries here.
@@ -100,6 +101,16 @@ export function CommandPalette({
     [projects, needle],
   );
 
+  const viewItems = [
+    { href: "my-tasks", label: "My Tasks", icon: <CalendarClockIcon /> },
+    { href: "capture", label: "Quick capture", icon: <ZapIcon /> },
+    {
+      href: "import",
+      label: "Import tasks from a spreadsheet",
+      icon: <FileSpreadsheetIcon />,
+    },
+  ].filter((item) => matches(item.label));
+
   const settingsItems = isAdmin
     ? [
         { href: "members", label: "Members & invites", icon: <SettingsIcon /> },
@@ -110,6 +121,11 @@ export function CommandPalette({
         },
         { href: "task-types", label: "Task types", icon: <LayoutGridIcon /> },
         { href: "storage", label: "Storage", icon: <LayoutGridIcon /> },
+        {
+          href: "integrations",
+          label: "Integrations & API tokens",
+          icon: <LayoutGridIcon />,
+        },
       ].filter((item) => matches(item.label))
     : [];
 
@@ -142,7 +158,9 @@ export function CommandPalette({
       />
       <CommandList>
         <CommandEmpty>
-          {term.length >= 2 ? "No matching tasks or pages." : "Type to search tasks."}
+          {term.length >= 2
+            ? "No matching tasks or pages."
+            : "Type to search tasks."}
         </CommandEmpty>
 
         {tasks.length > 0 ? (
@@ -165,12 +183,18 @@ export function CommandPalette({
           </CommandGroup>
         ) : null}
 
-        {matches("my tasks") ? (
+        {viewItems.length > 0 ? (
           <CommandGroup heading="Views">
-            <CommandItem onSelect={() => go(`/w/${workspace.slug}/my-tasks`)}>
-              <CalendarClockIcon />
-              My Tasks
-            </CommandItem>
+            {viewItems.map((item) => (
+              <CommandItem
+                key={item.href}
+                value={`view-${item.href}`}
+                onSelect={() => go(`/w/${workspace.slug}/${item.href}`)}
+              >
+                {item.icon}
+                {item.label}
+              </CommandItem>
+            ))}
           </CommandGroup>
         ) : null}
 
@@ -200,7 +224,9 @@ export function CommandPalette({
                 <CommandItem
                   key={item.href}
                   value={`settings-${item.href}`}
-                  onSelect={() => go(`/w/${workspace.slug}/settings/${item.href}`)}
+                  onSelect={() =>
+                    go(`/w/${workspace.slug}/settings/${item.href}`)
+                  }
                 >
                   {item.icon}
                   {item.label}

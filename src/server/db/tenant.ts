@@ -40,12 +40,14 @@ const SETTING_KEYS = {
   userId: "app.user_id",
   workspaceId: "app.workspace_id",
   inviteTokenHash: "app.invite_token_hash",
+  apiTokenHash: "app.api_token_hash",
 } as const;
 
 type Settings = {
   userId?: string;
   workspaceId?: string;
   inviteTokenHash?: string;
+  apiTokenHash?: string;
 };
 
 async function withSettings<T>(
@@ -98,6 +100,17 @@ export function withInvite<T>(
     { userId: ctx.userId, inviteTokenHash: ctx.inviteTokenHash },
     fn,
   );
+}
+
+/**
+ * Run `fn` with only the hash of an API token being authenticated. Only the
+ * `api_token` row matching that exact hash becomes visible.
+ */
+export function withApiTokenHash<T>(
+  apiTokenHash: string,
+  fn: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  return withSettings({ apiTokenHash }, fn);
 }
 
 /**

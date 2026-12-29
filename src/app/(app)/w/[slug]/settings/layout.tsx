@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { href: "projects", label: "Projects & statuses" },
   { href: "task-types", label: "Task types" },
   { href: "storage", label: "Storage" },
+  { href: "integrations", label: "Integrations" },
 ];
 
 export default async function SettingsLayout(

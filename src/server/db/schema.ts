@@ -457,6 +457,37 @@ export const taskComment = pgTable(
 );
 
 /* ────────────────────────────────────────────────────────────────────────────
+ * API tokens (MCP and other integrations)
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+export const apiToken = pgTable(
+  "api_token",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    /** The token acts as this user, inside this one workspace. */
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** SHA-256 of the token. The token itself is shown once and never stored. */
+    tokenHash: text("token_hash").notNull().unique(),
+    /** First characters, so a token can be recognised in the list. */
+    tokenPrefix: text("token_prefix").notNull(),
+    scope: text("scope").$type<"read" | "write">().notNull().default("write"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [index("api_token_workspace_idx").on(t.workspaceId)],
+);
+
+/* ────────────────────────────────────────────────────────────────────────────
  * Attachments & audit
  * ──────────────────────────────────────────────────────────────────────────── */
 
@@ -624,6 +655,7 @@ export type TaskType = typeof taskType.$inferSelect;
 export type Task = typeof task.$inferSelect;
 export type TaskLink = typeof taskLink.$inferSelect;
 export type TaskLinkType = TaskLink["linkType"];
+export type ApiToken = typeof apiToken.$inferSelect;
 export type TaskComment = typeof taskComment.$inferSelect;
 export type Attachment = typeof attachment.$inferSelect;
 export type AuditLogEntry = typeof auditLog.$inferSelect;
