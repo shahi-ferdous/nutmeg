@@ -3,10 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { fail, ok, runAction, type ActionResult } from "@/lib/result";
-import { removeMemberSchema, updateMemberRoleSchema } from "@/lib/validators";
+import {
+  addMemberAccountSchema,
+  removeMemberSchema,
+  updateMemberRoleSchema,
+} from "@/lib/validators";
 import { requireMembership } from "@/server/auth-guard";
 import { withTenant } from "@/server/db/tenant";
 import { workspaceMember } from "@/server/db/schema";
+import { env } from "@/server/env";
+import { rateLimit } from "@/server/rate-limit";
+import { createMemberAccount } from "@/server/services/member-accounts";
+import { MAX_MEMBERS_PER_WORKSPACE } from "@/server/storage/limits";
 
 export async function updateMemberRoleAction(input: {
   slug: string;
@@ -78,5 +86,46 @@ export async function removeMemberAction(input: {
 
     revalidatePath(`/w/${input.slug}/settings/members`);
     return ok();
+  });
+}
+
+export async function addMemberWithPasswordAction(input: {
+  slug: string;
+  name: string;
+  email: string;
+  role: "admin" | "member";
+}): Promise<
+  ActionResult<{ email: string; password: string; signInUrl: string }>
+> {
+  return runAction(async () => {
+    const parsed = addMemberAccountSchema.parse({
+      name: input.name,
+      email: input.email,
+      role: input.role,
+    });
+    const ctx = await requireMembership(input.slug, "admin");
+
+    if (!rateLimit(`add-member:${ctx.user.id}`, 20, 60 * 60_000)) {
+      return fail("Too many accounts created. Please try again later.");
+    }
+
+    const result = await createMemberAccount(ctx, parsed);
+    if (result.status === "workspace_full") {
+      return fail(
+        `This workspace is at its ${MAX_MEMBERS_PER_WORKSPACE}-member limit.`,
+      );
+    }
+    if (result.status === "email_taken") {
+      return fail(
+        "That email already has a Nutmeg account. Send them an invite link instead.",
+      );
+    }
+
+    revalidatePath(`/w/${input.slug}/settings/members`);
+    return ok({
+      email: result.email,
+      password: result.password,
+      signInUrl: `${env.NEXT_PUBLIC_APP_URL}/sign-in`,
+    });
   });
 }

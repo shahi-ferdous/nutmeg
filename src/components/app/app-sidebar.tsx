@@ -38,12 +38,14 @@ export function AppSidebar({
   workspaces,
   projects,
   isAdmin,
+  canCreateWorkspace,
   user,
 }: {
   workspace: WorkspaceOption;
   workspaces: WorkspaceOption[];
   projects: ProjectOption[];
   isAdmin: boolean;
+  canCreateWorkspace: boolean;
   user: { name: string; email: string; image: string | null };
 }) {
   const pathname = usePathname();
@@ -52,7 +54,11 @@ export function AppSidebar({
     <>
       <Sidebar collapsible="icon">
         <SidebarHeader>
-          <WorkspaceSwitcher current={workspace} workspaces={workspaces} />
+          <WorkspaceSwitcher
+            current={workspace}
+            workspaces={workspaces}
+            canCreate={canCreateWorkspace}
+          />
         </SidebarHeader>
 
         <SidebarContent>

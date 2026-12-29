@@ -23,6 +23,7 @@ import {
   revokeInviteAction,
 } from "@/server/actions/invites";
 import {
+  addMemberWithPasswordAction,
   removeMemberAction,
   updateMemberRoleAction,
 } from "@/server/actions/members";
@@ -70,6 +71,17 @@ export function MembersSettings({
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newRole, setNewRole] = useState<WorkspaceRole>("member");
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState<{
+    name: string;
+    email: string;
+    password: string;
+    signInUrl: string;
+  } | null>(null);
+
   const atMemberLimit = maxMembers > 0 && members.length >= maxMembers;
 
   async function handleInvite(event: React.FormEvent) {
@@ -92,6 +104,35 @@ export function MembersSettings({
     setInviteUrl(result.data.url);
     setCopied(false);
     router.refresh();
+  }
+
+  async function handleAddMember(event: React.FormEvent) {
+    event.preventDefault();
+    if (creating) return;
+    setCreating(true);
+    const result = await addMemberWithPasswordAction({
+      slug,
+      name: newName,
+      email: newEmail,
+      role: newRole,
+    });
+    setCreating(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    setCreated({ name: newName.trim(), ...result.data });
+    setNewName("");
+    setNewEmail("");
+    router.refresh();
+  }
+
+  async function copyCredentials() {
+    if (!created) return;
+    await navigator.clipboard.writeText(
+      `Hi ${created.name}, you've been added to our Nutmeg workspace.\nSign in: ${created.signInUrl}\nEmail: ${created.email}\nPassword: ${created.password}\nPlease change your password after signing in (Profile, in the menu at the bottom left).`,
+    );
+    toast.success("Sign-in details copied");
   }
 
   async function copyInvite() {
@@ -140,8 +181,9 @@ export function MembersSettings({
         <div>
           <h2 className="font-medium">Invite people</h2>
           <p className="text-sm text-muted-foreground">
-            Generate a link and share it. Invitations are hashed at rest and can
-            be revoked at any time.
+            Generate a link and share it. The person creates their own account
+            (or signs in) and joins this workspace. Links are hashed at rest and
+            can be revoked at any time.
           </p>
         </div>
 
@@ -214,6 +256,96 @@ export function MembersSettings({
               {copied ? <CheckIcon /> : <CopyIcon />}
               {copied ? "Copied" : "Copy"}
             </Button>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+        <div>
+          <h2 className="font-medium">Add someone with a password</h2>
+          <p className="text-sm text-muted-foreground">
+            Enter their name and email. Nutmeg creates their account with a
+            generated password that you share with them yourself. They can
+            change it under Profile after signing in.
+          </p>
+        </div>
+
+        <form
+          onSubmit={handleAddMember}
+          className="flex flex-wrap items-end gap-3"
+        >
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="add-name">Name</Label>
+            <Input
+              id="add-name"
+              required
+              maxLength={80}
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+              className="w-44"
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="add-email">Email</Label>
+            <Input
+              id="add-email"
+              type="email"
+              required
+              value={newEmail}
+              onChange={(event) => setNewEmail(event.target.value)}
+              className="w-60"
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="add-role">Role</Label>
+            <Select
+              value={newRole}
+              onValueChange={(value) => setNewRole(value as WorkspaceRole)}
+            >
+              <SelectTrigger id="add-role" className="w-36">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="member">Member</SelectItem>
+                <SelectItem value="admin">Admin</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button type="submit" disabled={creating || atMemberLimit}>
+            {creating ? "Creating…" : "Create account"}
+          </Button>
+        </form>
+
+        {created ? (
+          <div className="flex flex-col gap-2 rounded-lg bg-muted p-3 text-sm">
+            <p className="font-medium">
+              Account created for {created.name}. Share these details now:
+            </p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <dt className="text-muted-foreground">Sign in</dt>
+              <dd className="break-all">{created.signInUrl}</dd>
+              <dt className="text-muted-foreground">Email</dt>
+              <dd className="break-all">{created.email}</dd>
+              <dt className="text-muted-foreground">Password</dt>
+              <dd className="font-mono">{created.password}</dd>
+            </dl>
+            <p className="text-xs text-amber-600 dark:text-amber-500">
+              The password is shown only once and can&apos;t be looked up later.
+              If it&apos;s lost, they can use &ldquo;Forgot password&rdquo; if
+              email is set up.
+            </p>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={copyCredentials}>
+                <CopyIcon /> Copy details
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setCreated(null)}
+              >
+                Done
+              </Button>
+            </div>
           </div>
         ) : null}
       </section>

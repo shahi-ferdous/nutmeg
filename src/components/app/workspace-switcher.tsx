@@ -36,9 +36,11 @@ type WorkspaceOption = { id: string; name: string; slug: string };
 export function WorkspaceSwitcher({
   current,
   workspaces,
+  canCreate,
 }: {
   current: WorkspaceOption;
   workspaces: WorkspaceOption[];
+  canCreate: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -106,11 +108,15 @@ export function WorkspaceSwitcher({
                   </Link>
                 </DropdownMenuItem>
               ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setOpen(true)}>
-                <PlusIcon />
-                Create workspace
-              </DropdownMenuItem>
+              {canCreate ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setOpen(true)}>
+                    <PlusIcon />
+                    Create workspace
+                  </DropdownMenuItem>
+                </>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         </SidebarMenuItem>

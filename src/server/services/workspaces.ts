@@ -156,6 +156,22 @@ export async function createWorkspace({
   throw new Error("Could not allocate a unique workspace slug");
 }
 
+/**
+ * Who may start a new workspace: anyone with no workspace yet (a fresh
+ * sign-up), or an admin of at least one. A person who has only ever been
+ * invited as a member joins the team they were invited to and can't create
+ * their own.
+ */
+export function canCreateWorkspaceFrom(
+  workspaces: { role: WorkspaceRole }[],
+): boolean {
+  return workspaces.length === 0 || workspaces.some((w) => w.role === "admin");
+}
+
+export async function canCreateWorkspace(userId: string): Promise<boolean> {
+  return canCreateWorkspaceFrom(await listWorkspacesForUser(userId));
+}
+
 export type WorkspaceSummary = {
   id: string;
   name: string;

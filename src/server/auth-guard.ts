@@ -37,9 +37,11 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
 });
 
 /** Redirects to sign-in when unauthenticated. */
-export async function requireUser(): Promise<SessionUser> {
+export async function requireUser(next?: string): Promise<SessionUser> {
   const user = await getCurrentUser();
-  if (!user) redirect("/sign-in");
+  if (!user) {
+    redirect(next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in");
+  }
   return user;
 }
 

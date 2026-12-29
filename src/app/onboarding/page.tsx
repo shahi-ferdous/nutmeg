@@ -5,13 +5,20 @@ import { ArrowRightIcon } from "lucide-react";
 import { CreateWorkspaceForm } from "@/components/onboarding/create-workspace-form";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { requireUser } from "@/server/auth-guard";
-import { listWorkspacesForUser } from "@/server/services/workspaces";
+import { redirect } from "next/navigation";
+import {
+  canCreateWorkspaceFrom,
+  listWorkspacesForUser,
+} from "@/server/services/workspaces";
 
 export const metadata: Metadata = { title: "Create a workspace" };
 
 export default async function OnboardingPage() {
   const user = await requireUser();
   const workspaces = await listWorkspacesForUser(user.id);
+  if (!canCreateWorkspaceFrom(workspaces)) {
+    redirect(`/w/${workspaces[0].slug}`);
+  }
 
   return (
     <div className="flex min-h-svh flex-col">

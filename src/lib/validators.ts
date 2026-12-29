@@ -114,6 +114,17 @@ export const createInviteSchema = z.object({
   maxUses: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
+export const addMemberAccountSchema = z.object({
+  name: z.string().trim().min(1, "Enter a name.").max(80),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Enter a valid email address.")
+    .max(254),
+  role: workspaceRoleSchema.default("member"),
+});
+
 export const inviteTokenSchema = z.string().min(16).max(200);
 
 export const updateMemberRoleSchema = z.object({

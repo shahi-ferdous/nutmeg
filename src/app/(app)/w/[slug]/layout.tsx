@@ -2,7 +2,10 @@ import { AppSidebar } from "@/components/app/app-sidebar";
 import { CommandPalette } from "@/components/app/command-palette";
 import { requireMembership } from "@/server/auth-guard";
 import { listProjects } from "@/server/services/projects";
-import { listWorkspacesForUser } from "@/server/services/workspaces";
+import {
+  canCreateWorkspaceFrom,
+  listWorkspacesForUser,
+} from "@/server/services/workspaces";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 export default async function WorkspaceLayout(props: LayoutProps<"/w/[slug]">) {
@@ -29,6 +32,7 @@ export default async function WorkspaceLayout(props: LayoutProps<"/w/[slug]">) {
         }))}
         projects={projects.map((p) => ({ id: p.id, name: p.name }))}
         isAdmin={ctx.member.role === "admin"}
+        canCreateWorkspace={canCreateWorkspaceFrom(workspaces)}
         user={{
           name: ctx.user.name,
           email: ctx.user.email,

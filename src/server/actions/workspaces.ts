@@ -2,12 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
-import { runAction, ok, type ActionResult } from "@/lib/result";
+import { fail, runAction, ok, type ActionResult } from "@/lib/result";
 import { createWorkspaceSchema, updateWorkspaceSchema } from "@/lib/validators";
 import { requireMembership, requireUser } from "@/server/auth-guard";
 import { withTenant } from "@/server/db/tenant";
 import { workspace } from "@/server/db/schema";
-import { createWorkspace } from "@/server/services/workspaces";
+import {
+  canCreateWorkspace,
+  createWorkspace,
+} from "@/server/services/workspaces";
 
 export async function createWorkspaceAction(input: {
   name: string;
@@ -15,6 +18,11 @@ export async function createWorkspaceAction(input: {
   return runAction(async () => {
     const user = await requireUser();
     const { name } = createWorkspaceSchema.parse(input);
+    if (!(await canCreateWorkspace(user.id))) {
+      return fail(
+        "Only workspace admins can create new workspaces. Ask an admin of your workspace.",
+      );
+    }
     const created = await createWorkspace({ userId: user.id, name });
     revalidatePath("/", "layout");
     return ok({ slug: created.slug });

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { authClient } from "@/lib/auth-client";
+import { safeNext } from "@/lib/safe-next";
 
 type Mode = "sign-in" | "sign-up";
 type OAuthProvider = { id: "google" | "github"; label: string };
@@ -22,7 +23,15 @@ export function AuthForm({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "/";
+  const next = safeNext(searchParams.get("next"));
+  const invited = searchParams.get("invite") === "1";
+  // Keep the destination when moving between sign-in and sign-up.
+  const otherQuery = new URLSearchParams();
+  if (next !== "/") otherQuery.set("next", next);
+  if (invited) otherQuery.set("invite", "1");
+  const otherHref = `${mode === "sign-up" ? "/sign-in" : "/sign-up"}${
+    otherQuery.size ? `?${otherQuery}` : ""
+  }`;
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -80,7 +89,9 @@ export function AuthForm({
         </h1>
         <p className="text-sm text-muted-foreground">
           {isSignUp
-            ? "Start organising your team's work in seconds."
+            ? invited
+              ? "You've been invited to a workspace. Create your account, then you'll join it."
+              : "Start organising your team's work in seconds."
             : "Sign in to continue to your workspaces."}
         </p>
       </div>
@@ -164,7 +175,7 @@ export function AuthForm({
       <p className="text-center text-sm text-muted-foreground">
         {isSignUp ? "Already have an account? " : "New to Nutmeg? "}
         <Link
-          href={isSignUp ? "/sign-in" : "/sign-up"}
+          href={otherHref}
           className="font-medium text-foreground underline-offset-4 hover:underline"
         >
           {isSignUp ? "Sign in" : "Create an account"}

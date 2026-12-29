@@ -2,14 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { AcceptInviteButton } from "@/components/invites/accept-invite-button";
-import { requireUser } from "@/server/auth-guard";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/server/auth-guard";
 import { previewInvitation } from "@/server/services/invites";
 
 export const metadata: Metadata = { title: "Workspace invitation" };
 
 export default async function InvitePage(props: PageProps<"/invite/[token]">) {
   const { token } = await props.params;
-  const user = await requireUser();
+  const user = await getCurrentUser();
+  if (!user) {
+    // New people create an account first, then land back here to join. The
+    // invite address travels in `next` so they never end up in onboarding.
+    redirect(
+      `/sign-up?invite=1&next=${encodeURIComponent(`/invite/${token}`)}`,
+    );
+  }
   const preview = await previewInvitation(user.id, token);
 
   return (

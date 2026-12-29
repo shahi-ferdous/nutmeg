@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: people who used an invite link ended up in a workspace of their own.** Opening an invite while signed out now takes you to *Create account* (or *Sign in*) and then straight back to the invitation, where you join the workspace. Nothing is created for you first.
+- **Only admins can create workspaces.** Someone invited as a *Member* joins that workspace and doesn't get the create-workspace option (the page and the action both refuse). Someone invited as an *Admin* can create their own afterwards. A brand-new sign-up with no invitation can still create their first workspace.
+- **Add someone with a password** (Settings → Members): enter a name and email and Nutmeg creates the account with a generated password for you to share. It's shown once, with a copy button. An email that already has an account is refused, and the password of an existing account is never touched. They can change it under Profile.
+- Sign-in and sign-up now only follow `next` links that stay inside the app.
+
 ## 1.3.0
 
 - **Profile page**: everyone can now change their display name and their password (user menu, bottom of the sidebar, *Profile*). Changing the password asks for the current one and can sign out your other devices. People who sign in with Google or GitHub only see their name, since they have no Nutmeg password. Email stays fixed.
