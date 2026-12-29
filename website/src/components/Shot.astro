@@ -1,0 +1,24 @@
+---
+// A browser-framed screenshot. If public/shots/<name>.(png|jpg|jpeg|webp) exists it is used;
+// otherwise a labelled placeholder is drawn so the layout is final before the image arrives.
+import fs from "node:fs";
+import path from "node:path";
+import { ImageIcon } from "@lucide/astro";
+interface Props { name: string; label: string; size?: string; ratio?: string; alt?: string; chrome?: boolean }
+const { name, label, size = "1600 × 1000", ratio = "16/10", alt, chrome = true } = Astro.props;
+const dir = path.resolve(process.cwd(), "public/shots");
+const ext = ["png", "jpg", "jpeg", "webp"].find((e) => fs.existsSync(path.join(dir, `${name}.${e}`)));
+---
+<div class="shot">
+  {chrome && <div class="bar" aria-hidden="true"><i></i><i></i><i></i><b></b></div>}
+  {ext ? (
+    <img src={`/shots/${name}.${ext}`} alt={alt ?? label} loading="lazy" />
+  ) : (
+    <div class="ph" style={`--ratio:${ratio}`} role="img" aria-label={`Screenshot placeholder: ${label}`}>
+      <ImageIcon aria-hidden="true" />
+      <strong>{label}</strong>
+      <small>Screenshot · {size}</small>
+      <small><code>public/shots/{name}.png</code></small>
+    </div>
+  )}
+</div>

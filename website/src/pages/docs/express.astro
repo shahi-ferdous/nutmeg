@@ -1,0 +1,20 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Shot from "../../components/Shot.astro";
+---
+<DocsLayout title="Express entry and import" lead="For QA and product owners who have a pile of screenshots and notes, or an existing spreadsheet, and want tasks fast.">
+  <h2 id="express">Express entry</h2>
+  <p>Open <strong>Express entry</strong> in the sidebar (or press ⌘K).</p>
+  <Shot name="express-entry" label="Express entry page" size="1400 × 900" ratio="14/9" />
+  <ol>
+    <li>Choose the <strong>project</strong> and the <strong>assignee</strong> at the top. They apply to every task you add.</li>
+    <li>In the card, type the details, or paste a screenshot (⌘V / Ctrl+V works anywhere on the page) or use <em>Add images</em>.</li>
+    <li>Press the <strong>+</strong> button, or <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>Enter</kbd>. On a phone, tap +. The entry joins the list below.</li>
+    <li>Repeat. Review the list, then press <strong>Create all N tasks</strong>.</li>
+  </ol>
+  <p>The first line becomes the title. Optional shorthand: start with <code>Bug:</code> or <code>Feature:</code> to set the type, write <code>@name</code> to assign someone, and <code>due fri</code> or a date to set a deadline. Your draft is kept in the browser until you create the tasks.</p>
+
+  <h2 id="import">Spreadsheet import</h2>
+  <p>Open <strong>Import</strong>, drop an <code>.xlsx</code> or <code>.csv</code> file (up to 1000 rows), match your columns to Nutmeg's fields, review the preview, and import. The file is read in your browser; only the tasks are sent to the server. Rows with problems are flagged and can be skipped.</p>
+  <Shot name="import" label="Import: column matching" size="1400 × 900" ratio="14/9" />
+</DocsLayout>

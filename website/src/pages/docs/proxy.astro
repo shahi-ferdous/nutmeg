@@ -1,0 +1,29 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { c } from "../../data/snippets";
+---
+<DocsLayout title="Behind your web server" lead="Only for servers that already run nginx, Apache, CloudPanel or Traefik. If setup started its own HTTPS proxy, skip this page.">
+  <p>If ports 80 and 443 are taken, the bundled Caddy can't start. <code>setup.sh</code> notices and offers proxy mode: the app listens only on <code>127.0.0.1:3000</code> (or the next free port, which it prints) and Caddy is not started. Your server then handles the domain and HTTPS.</p>
+
+  <h2 id="cloudpanel">CloudPanel</h2>
+  <ol>
+    <li>Sites → <em>Add Site</em> → <em>Create a Reverse Proxy</em>. Enter your domain and set the URL to <code>http://127.0.0.1:3000</code> (use the port <code>setup.sh</code> printed).</li>
+    <li>Open the site → <em>SSL/TLS</em> → <em>New Let's Encrypt Certificate</em>. The domain must resolve to the server, and with Cloudflare the record must be <em>DNS only</em> (grey cloud) while it is issued.</li>
+  </ol>
+  <p>Don't edit files under <code>/etc/nginx</code> by hand on CloudPanel; it regenerates them.</p>
+
+  <h2 id="nginx">Plain nginx</h2>
+  <p>Save this as <code>/etc/nginx/sites-available/nutmeg</code> (replace the domain and <code>YOUR.IP.ADDRESS</code>), enable it and get a certificate:</p>
+<pre><code>{c.proxy}</code></pre>
+<pre><code>{c.certbot}</code></pre>
+
+  <h2 id="cloudflare">Cloudflare in front</h2>
+  <ul>
+    <li>Once the certificate is issued you can turn the orange cloud back on. Set SSL/TLS mode to <em>Full (strict)</em>.</li>
+    <li>Behind Cloudflare, your proxy sees Cloudflare's addresses, not visitors', so an IP rule in your proxy won't match your own IP unless it trusts Cloudflare's real-IP header.</li>
+  </ul>
+
+  <h2 id="protect-admin">Protect the operator panel</h2>
+  <p>The bundled Caddy restricts <code>/admin</code> to <code>ADMIN_ALLOWED_IPS</code>. Behind your own proxy that setting has no effect, so restrict it there. The panel also needs two-factor sign-in, but an IP restriction is a good second layer. On Cloudflare the simplest way is a WAF custom rule (<em>Security → WAF → Custom rules</em>), action <em>Block</em>:</p>
+<pre><code>(http.host eq "tasks.example.com" and starts_with(http.request.uri.path, "/admin") and not ip.src eq YOUR.IP.ADDRESS)</code></pre>
+</DocsLayout>

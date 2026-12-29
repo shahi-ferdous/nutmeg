@@ -1,0 +1,23 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { c } from "../../data/snippets";
+import { REPO } from "../../config";
+---
+<DocsLayout title="Updating" lead="One command from your install folder.">
+<pre><code>{c.upgrade}</code></pre>
+  <p>The script shows the version it will install, asks for confirmation, then:</p>
+  <ol>
+    <li>saves a database backup to <code>backups/</code>,</li>
+    <li>downloads the release and verifies its checksum,</li>
+    <li>updates the install files (your <code>.env</code> and data are kept), and</li>
+    <li>pulls the matching prebuilt image and restarts. Database migrations run automatically.</li>
+  </ol>
+  <p>To see whether a new version exists without installing anything:</p>
+<pre><code>{c.upgradeCheck}</code></pre>
+  <p>Read the <a href={`${REPO}/releases`}>release notes</a> first for breaking changes. Migrations only move forward, so to go back, <a href="/docs/backups/#restore">restore the backup</a> the script saved. The script contacts GitHub only while you run it; Nutmeg itself never phones home.</p>
+  <h2>Good to know</h2>
+  <p><strong>Upgrading from 0.1.1 or earlier?</strong> That version has no update script. Extract the new release over your folder once, then run <code>docker compose up -d</code>:</p>
+<pre><code>{c.upgradeOld}</code></pre>
+  <p>Local edits to <code>Caddyfile</code> or <code>docker-compose.yml</code> are overwritten by an update. Put your own changes in <code>docker-compose.override.yml</code>. To build from source instead of pulling images:</p>
+<pre><code>{c.upgradeBuild}</code></pre>
+</DocsLayout>

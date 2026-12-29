@@ -1,0 +1,21 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+---
+<DocsLayout title="Troubleshooting" lead="Find your symptom, apply the fix.">
+  <table>
+    <thead><tr><th>Problem</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>Site not reachable</td><td>Check <code>docker compose ps</code>, that ports 80/443 are open, and DNS points at the server.</td></tr>
+      <tr><td>Certificate not issued</td><td>The domain must resolve to this server and port 80 must be reachable. See <code>docker compose logs caddy</code>.</td></tr>
+      <tr><td>Sign-in loops or "invalid origin"</td><td><code>BETTER_AUTH_URL</code> and <code>NEXT_PUBLIC_APP_URL</code> must exactly match the address in your browser.</td></tr>
+      <tr><td>Uploads fail</td><td>Storage not configured, or (for a bucket) its CORS lacks your site's origin. For this server's disk, check the folder is writable and that your proxy allows bodies of 8 MB or more.</td></tr>
+      <tr><td>Backups page says the service is not running</td><td>Run <code>docker compose up -d backup</code>, then check <code>docker compose logs backup</code>.</td></tr>
+      <tr><td>"schema drizzle already exists, skipping" in the migrate log</td><td>A harmless Postgres notice on every start. The line to look for is <code>migrations applied successfully</code>.</td></tr>
+      <tr><td>"Server Reference ID did not match" in the app log</td><td>Internet scanners probing a public site with invalid requests. They are rejected and can be ignored.</td></tr>
+      <tr><td>"port is already allocated" for 80 or 443</td><td>Another web server holds those ports. Run <code>setup.sh</code> on a fresh folder and choose proxy mode; see <a href="/docs/proxy/">Behind your web server</a>.</td></tr>
+      <tr><td>Image pull fails or is denied</td><td>Check the server's internet access, or build from source with <code>docker-compose.build.yml</code> (needs about 2 GB RAM; add swap on small servers).</td></tr>
+      <tr><td>/admin shows 404</td><td>Your IP is not in <code>ADMIN_ALLOWED_IPS</code>, or the account is not a platform admin. See <a href="/docs/operator/">Operator panel</a>.</td></tr>
+    </tbody>
+  </table>
+  <p>Still stuck? <a href="https://github.com/shahi-ferdous/nutmeg/issues">Open an issue</a> with the output of <code>docker compose logs app</code>, with secrets removed.</p>
+</DocsLayout>

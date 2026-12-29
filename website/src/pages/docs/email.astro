@@ -1,0 +1,13 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { c } from "../../data/snippets";
+---
+<DocsLayout title="Email and sign-in" lead="All optional. Without email, messages such as password resets are printed to the app log.">
+  <h2 id="smtp">Email (SMTP)</h2>
+  <p>Add these to <code>.env</code>, then run <code>docker compose up -d</code>:</p>
+<pre><code>{c.smtp}</code></pre>
+  <h2 id="oauth">Google and GitHub sign-in</h2>
+  <p>Set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code>, or <code>GITHUB_CLIENT_ID</code> and <code>GITHUB_CLIENT_SECRET</code>. Use <code>https://your-domain/api/auth/callback/google</code> (or <code>/github</code>) as the redirect URL.</p>
+  <h2 id="limits">Limits</h2>
+  <p>New workspaces get <code>WORKSPACE_STORAGE_LIMIT_BYTES</code> of attachment space (default 10 GiB). <code>MAX_MEMBERS_PER_WORKSPACE</code> caps members; <code>0</code> means unlimited. Every variable is in the <a href="/docs/configuration/">configuration reference</a>.</p>
+</DocsLayout>

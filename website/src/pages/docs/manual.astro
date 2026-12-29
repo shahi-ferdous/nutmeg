@@ -1,0 +1,11 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { c } from "../../data/snippets";
+---
+<DocsLayout title="Manual install (no Docker)" lead="For people who prefer to run Node and Postgres themselves.">
+  <p>Install Node 24, pnpm and PostgreSQL 15+, extract the release to <code>/opt/nutmeg</code>, then:</p>
+<pre><code>{c.manual}</code></pre>
+  <p>Put a reverse proxy (Caddy, nginx) in front for HTTPS, and run it under systemd:</p>
+<pre><code>{c.systemd}</code></pre>
+  <p>With a manual install you also take your own database backups, for example with <code>pg_dump</code>, and run <code>pnpm db:migrate:prod</code> after each update.</p>
+</DocsLayout>

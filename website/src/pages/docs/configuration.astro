@@ -1,5 +1,5 @@
 ---
-import Base from "../../layouts/Base.astro";
+import DocsLayout from "../../layouts/DocsLayout.astro";
 const groups = [
   ["Core", [
     ["DOMAIN", "", "Public domain for automatic HTTPS. Blank serves HTTP on port 80."],
@@ -28,6 +28,9 @@ const groups = [
     ["S3_REGION", "auto", "Region for non-R2 providers."],
     ["S3_FORCE_PATH_STYLE", "false", "true for MinIO and similar."],
   ]],
+  ["Backups", [
+    ["BACKUP_RETENTION_DAYS", "14", "How long scheduled (nightly) backups are kept. Manual backups are kept until deleted."],
+  ]],
   ["Email, OAuth, operator panel", [
     ["SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD", "", "SMTP server. Blank logs emails to the console."],
     ["EMAIL_FROM", "Nutmeg <no-reply@nutmeg.local>", "Sender address."],
@@ -37,10 +40,7 @@ const groups = [
   ]],
 ] as const;
 ---
-<Base title="Configuration reference" description="Every Nutmeg environment variable explained.">
-  <div class="wrap narrow doc">
-    <h1>Configuration reference</h1>
-    <p>Nutmeg is configured through the <code>.env</code> file in your install folder. After editing it, run <code>docker compose up -d</code>.</p>
+<DocsLayout title="Configuration reference" description="Every Nutmeg environment variable explained." lead="Nutmeg is configured through the .env file in your install folder. After editing it, run docker compose up -d.">
     {groups.map(([name, rows]) => (
       <>
         <h2>{name}</h2>
@@ -51,5 +51,4 @@ const groups = [
       </>
     ))}
     <div class="note">Changing <code>WORKSPACE_STORAGE_LIMIT_BYTES</code> only affects workspaces created afterwards. To change an existing one: <code>UPDATE workspace SET storage_limit_bytes = 21474836480 WHERE slug = 'your-slug';</code></div>
-  </div>
-</Base>
+</DocsLayout>

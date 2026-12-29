@@ -1,0 +1,10 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Requirements from "../../components/Requirements.astro";
+import { c } from "../../data/snippets";
+---
+<DocsLayout title="System requirements" lead="Check these before you start. To try Nutmeg, a small VPS with Docker is all you need.">
+  <Requirements />
+  <p>If Docker is not installed yet, the official script installs it and the Compose plugin:</p>
+<pre><code>{c.docker}</code></pre>
+</DocsLayout>

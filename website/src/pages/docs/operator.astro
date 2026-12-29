@@ -1,0 +1,17 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { c } from "../../data/snippets";
+---
+<DocsLayout title="Operator panel" lead="The /admin panel is where you, the person running the server, manage storage and backups and watch over workspaces.">
+  <p>It cannot be switched on from the web. Grant it from the server to an account that already exists:</p>
+<pre><code>{c.admin}</code></pre>
+  <p>Then set <code>ADMIN_ALLOWED_IPS="your.ip.address"</code> in <code>.env</code> and run <code>docker compose up -d</code>. Visit <code>/admin</code>; you'll enroll an authenticator app on first use.</p>
+  <p>Without an allowlist the panel is reachable only from the server itself, for example through <code>ssh -L 8080:localhost:3000 you@server</code>.</p>
+  <h2>What's in it</h2>
+  <ul>
+    <li><strong>Workspaces</strong>: usage and suspend.</li>
+    <li><strong>Storage</strong>: where files go. <a href="/docs/storage/">Next page</a>.</li>
+    <li><strong>Backups</strong>: take, download and delete database backups. <a href="/docs/backups/">See Backups</a>.</li>
+    <li><strong>Audit log</strong>: an append-only record of every operator action.</li>
+  </ul>
+</DocsLayout>

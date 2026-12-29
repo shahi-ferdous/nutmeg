@@ -1,0 +1,31 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { c } from "../../data/snippets";
+import Shot from "../../components/Shot.astro";
+---
+<DocsLayout title="File storage" lead="Pasted screenshots and attachments need somewhere to live. Pick this server's disk or an S3-compatible bucket. Skip it and everything else still works.">
+  <Shot name="admin-storage" label="Operator panel: Storage page" size="1400 × 900" ratio="14/9" />
+
+  <h2 id="disk">Option A · This server's disk (simplest)</h2>
+  <p>Sign in to <code>/admin</code>, open <strong>Storage</strong>, choose <em>This server's disk</em> and press <em>Test and use this server's disk</em>.</p>
+  <ul>
+    <li>Files go into the <code>uploads</code> folder inside your Nutmeg install folder. The page shows the exact path.</li>
+    <li>Browse it over SSH. To start over, delete the whole folder: <code>sudo rm -rf uploads</code>.</li>
+    <li>The page also shows free disk space.</li>
+    <li>Database backups do not include these files; see <a href="/docs/backups/">Backups</a>.</li>
+    <li>Behind your own nginx, allow request bodies of at least 8 MB.</li>
+  </ul>
+
+  <h2 id="bucket">Option B · An S3-compatible bucket</h2>
+  <p>Works with Cloudflare R2, AWS S3, MinIO and Backblaze. Create a <strong>private</strong> bucket and an access key limited to it.</p>
+  <h3>From the panel (recommended)</h3>
+  <p>In <code>/admin</code> → <strong>Storage</strong>, pick your provider, enter the endpoint, bucket and keys, and press <em>Test connection</em>. The secret key is encrypted in the database and never shown again. A configuration saved there takes precedence over <code>.env</code>; removing it falls back to <code>.env</code>.</p>
+  <h3>Or from .env</h3>
+  <p>Cloudflare R2:</p>
+<pre><code>{c.r2}</code></pre>
+  <p>AWS S3, MinIO, Backblaze or others:</p>
+<pre><code>{c.s3}</code></pre>
+  <p>Browsers upload straight to the bucket, so add a CORS rule for your site's address:</p>
+<pre><code>{c.cors}</code></pre>
+  <p>Apply with <code>{c.apply}</code>.</p>
+</DocsLayout>

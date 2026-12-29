@@ -1,0 +1,25 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { docGroups } from "../../data/docs";
+let n = 0;
+const groups = docGroups.map((g) => ({ name: g.name, pages: g.pages.map((p) => ({ ...p, n: ++n })) }));
+---
+<DocsLayout title="Docs and installation guide" description="Install, configure, back up and use Nutmeg, step by step." lead="Everything you need, in the order you'll need it. Follow the steps from top to bottom the first time.">
+  <h2>Where do I start?</h2>
+  <div class="paths">
+    <a href="/docs/requirements/"><span class="tag">New server</span><h3>Install from scratch</h3><p>Start at step 1 and follow every step in order.</p></a>
+    <a href="/docs/proxy/"><span class="tag">Existing server</span><h3>I already run nginx or CloudPanel</h3><p>Do steps 1–2, then jump to "Behind your web server".</p></a>
+    <a href="/docs/updating/"><span class="tag">Running already</span><h3>Update or back up</h3><p>Go straight to Backups and Updating.</p></a>
+    <a href="/docs/mcp/"><span class="tag">Using Nutmeg</span><h3>Connect an AI tool</h3><p>Let Claude or Cursor create tasks for you.</p></a>
+  </div>
+
+  <h2>All steps in order</h2>
+  {groups.map((g) => (
+    <>
+      <h3>{g.name}</h3>
+      <ol class="steps" style={`counter-set:s ${g.pages[0].n - 1}`}>
+        {g.pages.map((p) => <li><a href={p.href}><h3>{p.title}</h3><p>{p.blurb}</p></a></li>)}
+      </ol>
+    </>
+  ))}
+</DocsLayout>

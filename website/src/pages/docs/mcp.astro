@@ -1,5 +1,5 @@
 ---
-import Base from "../../layouts/Base.astro";
+import DocsLayout from "../../layouts/DocsLayout.astro";
 const url = "https://your-nutmeg.example.com/api/mcp";
 const claudeCode = `claude mcp add --transport http nutmeg ${url} \\
   --header "Authorization: Bearer nmg_YOUR_TOKEN"`;
@@ -26,10 +26,7 @@ const tools = [
   ["update_task", "Change title, status, assignee or due date."],
 ];
 ---
-<Base title="MCP and API tokens" description="Let Claude, Cursor and other AI tools create and update Nutmeg tasks over MCP.">
-  <div class="wrap narrow doc">
-    <h1>MCP and API tokens</h1>
-    <p>Nutmeg includes a Model Context Protocol server, so an AI tool you already use can create tasks for you: paste a bug report into Claude and say "file this in Website redesign, assign it to Priya, due Friday".</p>
+<DocsLayout title="Connect AI tools (MCP)" description="Let Claude, Cursor and other AI tools create and update Nutmeg tasks over MCP." lead="Nutmeg includes a Model Context Protocol server, so an AI tool you already use can create tasks for you: paste a bug report into Claude and say &quot;file this in Website redesign, assign it to Priya, due Friday&quot;.">
 
     <h2>1. Create a token</h2>
     <p>A workspace admin opens <strong>Settings → Integrations</strong>, names the token, chooses read-only or read and write, and picks an expiry. The token is shown once. It acts as you, inside that one workspace only, and you can revoke it at any time. Nutmeg stores only a hash of it.</p>
@@ -58,5 +55,4 @@ const tools = [
       <li>Treat tokens like passwords. If one leaks, revoke it in Integrations.</li>
       <li>Suspended workspaces, removed members, revoked and expired tokens are refused.</li>
     </ul>
-  </div>
-</Base>
+</DocsLayout>

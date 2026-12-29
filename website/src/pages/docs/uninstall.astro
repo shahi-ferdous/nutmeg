@@ -1,0 +1,8 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { c } from "../../data/snippets";
+---
+<DocsLayout title="Uninstall" lead="Remove Nutmeg from your server.">
+<pre><code>{c.remove}</code></pre>
+  <p>If you used this server's disk for files, they are in the <code>uploads</code> folder; delete it too (<code>sudo rm -rf uploads</code>) when you are sure you no longer need it.</p>
+</DocsLayout>

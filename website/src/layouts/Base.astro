@@ -5,11 +5,12 @@ import "@fontsource-variable/geist";
 import "@fontsource/miss-fajardose";
 import "../styles/global.css";
 import { REPO, SITE, SUPPORT } from "../config";
-interface Props { title: string; description?: string; wide?: boolean }
-const { title, description = "Nutmeg is a free, open-source project and task manager you host on your own server.", wide } = Astro.props;
+interface Props { title: string; description?: string }
+const { title, description = "Nutmeg is a free, open-source project and task manager you host on your own server." } = Astro.props;
 const path = Astro.url.pathname;
 const full = title === "Nutmeg" ? title : `${title} · Nutmeg`;
-const links = [["/features/", "Features"],["/install/", "Install"],["/docs/configuration/", "Configuration"],["/docs/mcp/", "MCP"],["/download/", "Download"],["/security/", "Security"]];
+const links = [["/features/", "Features"], ["/docs/", "Docs & install"], ["/download/", "Download"], ["/security/", "Security"]];
+const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 ---
 <!doctype html>
 <html lang="en">
@@ -36,9 +37,14 @@ const links = [["/features/", "Features"],["/install/", "Install"],["/docs/confi
         <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle menu" />
         <label for="nav-toggle" class="burger" aria-hidden="true"><span></span><span></span><span></span></label>
         <nav class="main">
-          {links.map(([href, label]) => <a href={href} aria-current={path === href ? "page" : undefined}>{label}</a>)}
-          <a href={REPO}>GitHub</a>
-          <a class="support-link" href={SUPPORT} target="_blank" rel="noopener"><span class="heart" aria-hidden="true">♥</span> Support the project</a>
+          <div class="links">
+            {links.map(([href, label]) => <a href={href} aria-current={active(href) ? "page" : undefined}>{label}</a>)}
+            <a href={REPO}>GitHub</a>
+          </div>
+          <div class="right">
+            <a class="support-link" href={SUPPORT} target="_blank" rel="noopener"><span class="heart" aria-hidden="true">♥</span> Support</a>
+            <a class="btn" href="/docs/">Get started</a>
+          </div>
         </nav>
       </div>
     </header>
@@ -47,8 +53,25 @@ const links = [["/features/", "Features"],["/install/", "Install"],["/docs/confi
     </main>
     <footer class="site">
       <div class="wrap">
-        <span class="foot-brand"><img class="logo-img" src="/logo.png" alt="Nutmeg" width="798" height="186" /> Open source under the MIT license.</span>
-        <span><a href={REPO}>Source</a> · <a href={`${REPO}/issues`}>Issues</a> · <a href="/security/">Security</a> · <a href={SUPPORT} target="_blank" rel="noopener">Support the project</a></span>
+        <div class="cols">
+          <div>
+            <img class="logo-img" src="/logo.png" alt="Nutmeg" width="798" height="186" />
+            <p>Free, open-source project management that runs on your own server. MIT licensed, no telemetry.</p>
+          </div>
+          <div>
+            <h4>Product</h4>
+            <ul><li><a href="/features/">Features</a></li><li><a href="/download/">Download</a></li><li><a href="/security/">Security</a></li><li><a href={`${REPO}/blob/main/CHANGELOG.md`}>Changelog</a></li></ul>
+          </div>
+          <div>
+            <h4>Docs</h4>
+            <ul><li><a href="/docs/">Start here</a></li><li><a href="/docs/install/">Install</a></li><li><a href="/docs/backups/">Backups</a></li><li><a href="/docs/mcp/">Connect AI tools</a></li><li><a href="/docs/configuration/">Configuration</a></li></ul>
+          </div>
+          <div>
+            <h4>Community</h4>
+            <ul><li><a href={REPO}>Source on GitHub</a></li><li><a href={`${REPO}/issues`}>Report an issue</a></li><li><a href={SUPPORT} target="_blank" rel="noopener"><span class="heart" aria-hidden="true">♥</span> Support the project</a></li></ul>
+          </div>
+        </div>
+        <div class="fine"><span>© Nutmeg. Open source under the MIT license.</span><span>Your data stays on your server.</span></div>
       </div>
     </footer>
     <script is:inline>
@@ -57,7 +80,7 @@ const links = [["/features/", "Features"],["/install/", "Install"],["/docs/confi
         if (!("IntersectionObserver" in window)) { els.forEach(function (e) { e.classList.add("visible"); }); return; }
         var io = new IntersectionObserver(function (entries) {
           entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("visible"); io.unobserve(en.target); } });
-        }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+        }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
         els.forEach(function (e) { io.observe(e); });
       })();
     </script>

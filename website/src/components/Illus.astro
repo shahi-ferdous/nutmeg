@@ -1,0 +1,20 @@
+---
+// Illustration placeholder. Uses public/illustrations/<name>.(svg|png|webp) when present.
+import fs from "node:fs";
+import path from "node:path";
+import { Sparkles } from "@lucide/astro";
+interface Props { name: string; label: string; size?: string; ratio?: string }
+const { name, label, size = "1200 × 1200", ratio = "1/1" } = Astro.props;
+const dir = path.resolve(process.cwd(), "public/illustrations");
+const ext = ["svg", "png", "webp", "jpg"].find((e) => fs.existsSync(path.join(dir, `${name}.${e}`)));
+---
+{ext ? (
+  <img class="illus" src={`/illustrations/${name}.${ext}`} alt="" loading="lazy" />
+) : (
+  <div class="ph illus" style={`--ratio:${ratio}`} role="img" aria-label={`Illustration placeholder: ${label}`}>
+    <Sparkles aria-hidden="true" />
+    <strong>{label}</strong>
+    <small>Illustration · {size}</small>
+    <small><code>public/illustrations/{name}.svg</code></small>
+  </div>
+)}

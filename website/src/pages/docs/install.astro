@@ -1,0 +1,23 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { RELEASES } from "../../config";
+import { c } from "../../data/snippets";
+---
+<DocsLayout title="Download and install" lead="Four steps on a Linux server with Docker. About ten minutes.">
+  <h2 id="download">Step 1 · Download and extract</h2>
+  <p>Find the newest version on the <a href={RELEASES}>releases page</a>, set <code>VERSION</code> below, and run these on your server. They download the archive, check it against its published checksum, and extract it:</p>
+<pre><code>{c.extract}</code></pre>
+
+  <h2 id="domain">Step 2 · Point your domain (optional)</h2>
+  <p>Create an <code>A</code> record, such as <code>tasks.example.com</code>, pointing at your server's IP. Caddy gets and renews the HTTPS certificate on its own. With Cloudflare DNS, set the record to <em>DNS only</em> (grey cloud) until the certificate is issued, or set SSL mode to Full (strict).</p>
+  <p>No domain? Press Enter when the setup script asks and Nutmeg runs on plain HTTP.</p>
+
+  <h2 id="setup">Step 3 · Run the setup script</h2>
+<pre><code>{c.setup}</code></pre>
+  <p>It asks for your domain, creates <code>.env</code> with freshly generated passwords and secrets, pulls the prebuilt images and starts everything. Database migrations run before the app starts. The first start takes a minute or two.</p>
+
+  <h2 id="check">Step 4 · Check that it is running</h2>
+<pre><code>{c.logs}</code></pre>
+  <p>Every service should say <em>running</em> or <em>healthy</em>. Then open your address in a browser.</p>
+  <div class="note"><p><strong>Ports 80 and 443 already in use?</strong> Setup notices and offers to run Nutmeg behind your existing web server. Continue with <a href="/docs/proxy/">Behind your web server</a>. Otherwise skip it and go on to <a href="/docs/first-account/">create your account</a>.</p></div>
+</DocsLayout>

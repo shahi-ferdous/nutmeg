@@ -1,0 +1,53 @@
+---
+import Base from "./Base.astro";
+import { docGroups, docPages } from "../data/docs";
+interface Props { title: string; description?: string; lead?: string }
+const { title, description, lead } = Astro.props;
+const path = Astro.url.pathname.endsWith("/") ? Astro.url.pathname : Astro.url.pathname + "/";
+const idx = docPages.findIndex((p) => p.href === path);
+const prev = idx > 0 ? docPages[idx - 1] : undefined;
+const next = idx >= 0 && idx < docPages.length - 1 ? docPages[idx + 1] : undefined;
+const group = docGroups.find((g) => g.pages.some((p) => p.href === path));
+let n = 0;
+const numbered = docGroups.map((g) => ({ name: g.name, pages: g.pages.map((p) => ({ ...p, n: ++n })) }));
+const here = numbered.flatMap((g) => g.pages).find((p) => p.href === path);
+---
+<Base title={title} description={description ?? lead}>
+  <div class="wrap docs-shell">
+    <aside class="docs-side" aria-label="Documentation">
+      <h4><a href="/docs/" style="color:inherit;text-decoration:none">Docs &amp; installation guide</a></h4>
+      {numbered.map((g) => (
+        <>
+          <h4>{g.name}</h4>
+          <ol>{g.pages.map((p) => <li><a href={p.href} aria-current={p.href === path ? "page" : undefined}><span class="n">{p.n}</span><span>{p.title}</span></a></li>)}</ol>
+        </>
+      ))}
+    </aside>
+    <div class="docs-main">
+      <div class="docs-menu">
+        <details>
+          <summary>{here ? `${here.n}. ${here.title}` : "Docs & installation guide"} · all steps</summary>
+          <a href="/docs/" aria-current={path === "/docs/" ? "page" : undefined}>Start here</a>
+          {numbered.map((g) => (
+            <>
+              <h4>{g.name}</h4>
+              <ol>{g.pages.map((p) => <li><a href={p.href} aria-current={p.href === path ? "page" : undefined}><span class="n">{p.n}.</span> {p.title}</a></li>)}</ol>
+            </>
+          ))}
+        </details>
+      </div>
+      <article class="doc">
+        <p class="crumb"><a href="/docs/">Docs</a>{group && <> › {group.name}</>}</p>
+        <h1>{here ? `${here.n}. ` : ""}{title}</h1>
+        {lead && <p class="lead">{lead}</p>}
+        <slot />
+        {(prev || next) && (
+          <nav class="next-steps" aria-label="Previous and next">
+            {prev ? <a class="prev" href={prev.href}><small>← Previous</small><strong>{prev.title}</strong></a> : <span></span>}
+            {next && <a class="next" href={next.href}><small>Next →</small><strong>{next.title}</strong></a>}
+          </nav>
+        )}
+      </article>
+    </div>
+  </div>
+</Base>

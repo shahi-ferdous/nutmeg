@@ -1,44 +1,150 @@
 ---
 import Base from "../layouts/Base.astro";
-import { SUPPORT, VERSION } from "../config";
+import Shot from "../components/Shot.astro";
+import Illus from "../components/Illus.astro";
 import Requirements from "../components/Requirements.astro";
-import { Kanban, FilePenLine, Users, ShieldCheck, HardDrive, ServerCog, KeyRound, SlidersHorizontal, EyeOff } from "@lucide/astro";
-const features = [
-  [Kanban, "Board & list views", "Drag tasks across per-project status columns or work through a dense list. Assign, reorder and set deadlines in a click."],
-  [FilePenLine, "Rich task descriptions", "A full rich-text editor with pasted images, task types and dependency links between tasks."],
-  [Users, "Workspaces & roles", "Multiple workspaces, admin and member roles, and shareable invite links with expiry and usage caps."],
-  [ShieldCheck, "Isolated by the database", "Postgres row-level security keeps every workspace's data separate, even if application code slips."],
-  [HardDrive, "Bring your own storage", "Attachments go straight to any S3-compatible bucket: Cloudflare R2, AWS S3, MinIO, Backblaze. Optional."],
-  [ServerCog, "Operator panel", "A locked-down /admin with TOTP, IP allowlist and an append-only audit log to monitor and suspend workspaces."],
-  [KeyRound, "Sign in your way", "Email and password, plus optional Google and GitHub OAuth. Two-factor ready."],
-  [SlidersHorizontal, "Yours to configure", "Set per-workspace storage quota and member caps from environment variables. No plans, no paywalls."],
-  [EyeOff, "Private by design", "No telemetry, no tracking, no phone-home. Nightly Postgres backups are built in."],
-] as const;
+import { SUPPORT, VERSION } from "../config";
+import { ArrowRight, Check, Kanban, MessageSquare, Plug, HardDrive, DatabaseBackup, ShieldCheck, EyeOff, Users, FileSpreadsheet, ImagePlus, Keyboard, Paperclip, AtSign, KeyRound, ServerCog, Download, Rocket } from "@lucide/astro";
 const faq = [
-  ["What do I need to run it?", "A Linux server with Docker and at least 1 GB of RAM (2 GB recommended). PostgreSQL, Node.js and HTTPS are bundled. A domain name is recommended but not required. See the requirements above."],
-  ["Do I need Cloudflare R2?", "No. File attachments are optional and work with any S3-compatible storage. Without it, everything else still works."],
+  ["What do I need to run it?", "A Linux server with Docker and at least 1 GB of RAM (2 GB recommended). PostgreSQL, Node.js and HTTPS are bundled. A domain name is recommended but not required."],
+  ["Do I need Cloudflare R2 or S3?", "No. Files can live on your own server's disk, in any S3-compatible bucket, or nowhere at all. Everything else works without them."],
   ["Is there a hosted version?", "No. Nutmeg is software you download and run yourself, so your data stays on your server."],
   ["What does it cost?", "Nothing. It is MIT licensed. You only pay for your own server."],
+  ["How do I back it up?", "The operator panel takes database backups with one click. The docs show how to copy your uploaded files and settings."],
 ];
 ---
 <Base title="Nutmeg" description="Nutmeg is a free, open-source project and task manager. Download it and host it on your own server.">
-  <section class="hero wrap">
-    <h1><span>Project management</span> <span>you host yourself</span></h1>
-    <p class="lead">Nutmeg is a free, open-source task manager with boards, lists and workspaces. Download it, run it on your server, keep your data.</p>
-    <div class="cta">
-      <a class="btn" href="/download/">Download v{VERSION}</a>
-      <a class="btn support" href={SUPPORT} target="_blank" rel="noopener"><span class="heart" aria-hidden="true">♥</span> Support the project</a>
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Free · Open source · Self-hosted</p>
+      <h1><span>Project management</span> <span>you <em>host yourself</em></span></h1>
+      <p class="lead">Boards, lists, comments and fast task entry for small teams. Run it on your own server and keep every byte of your data.</p>
+      <div class="cta">
+        <a class="btn lg" href="/docs/">Get started <ArrowRight class="arrow" aria-hidden="true" /></a>
+        <a class="btn lg outline" href="/download/"><Download class="arrow" aria-hidden="true" /> Download v{VERSION}</a>
+      </div>
+      <p class="proof">
+        <span><Check aria-hidden="true" /> MIT licensed</span>
+        <span><Check aria-hidden="true" /> Docker install in minutes</span>
+        <span><Check aria-hidden="true" /> No telemetry, ever</span>
+      </p>
+      <div class="stage"><Shot name="hero-board" label="Hero: a project board with tasks in columns" size="2000 × 1250" ratio="16/10" /></div>
     </div>
-    <p class="hero-guide"><a href="/install/">Read the installation guide →</a></p>
-    <p class="badges">MIT licensed · Docker install in minutes · No telemetry</p>
   </section>
 
-  <section class="block wrap narrow">
-    <h2>Install in a minute</h2>
-    <p class="sub">On a server with Docker, after downloading the release from <a href="/download/">the download page</a>:</p>
+  <section class="block wrap">
+    <div class="section-head">
+      <p class="eyebrow">Everything a small team needs</p>
+      <h2>Simple enough to start today. Solid enough to trust.</h2>
+      <p>No per-seat pricing and no upsell. Just the parts of project management you actually use.</p>
+    </div>
+
+    <div class="panel reveal">
+      <div class="split">
+        <div class="copy">
+          <p class="eyebrow">Plan the work</p>
+          <h2>See what's being done, and by whom</h2>
+          <p class="lede">Drag tasks across your own status columns, or work through a dense list.</p>
+          <div class="fcards">
+            <div class="fcard"><Kanban aria-hidden="true" /><div><h3>Board and list views</h3><p>Custom statuses per project, drag to reorder.</p></div></div>
+            <div class="fcard"><Users aria-hidden="true" /><div><h3>Workspaces and roles</h3><p>Admins, members and invite links that expire.</p></div></div>
+            <div class="fcard"><AtSign aria-hidden="true" /><div><h3>My tasks</h3><p>Everything assigned to you, in one place.</p></div></div>
+          </div>
+        </div>
+        <div class="frame"><Shot name="board" label="Board view with statuses" size="1600 × 1100" ratio="16/11" /></div>
+      </div>
+    </div>
+
+    <div class="panel alt flip reveal">
+      <div class="split">
+        <div class="copy">
+          <p class="eyebrow">Express entry</p>
+          <h2>Turn a pile of screenshots into tasks in a minute</h2>
+          <p class="lede">Pick a project and assignee once, then paste, type, tap +. Built for QA and product owners.</p>
+          <div class="fcards">
+            <div class="fcard"><ImagePlus aria-hidden="true" /><div><h3>Paste screenshots anywhere</h3><p>⌘V or Ctrl+V drops the image straight into the task.</p></div></div>
+            <div class="fcard"><Keyboard aria-hidden="true" /><div><h3>One tap per task</h3><p>Hit + or ⌘/Ctrl+Enter, then create them all at once.</p></div></div>
+            <div class="fcard"><FileSpreadsheet aria-hidden="true" /><div><h3>Import from Excel or CSV</h3><p>Match columns, review, import. Read in your browser.</p></div></div>
+          </div>
+          <a class="more" href="/docs/express/">How Express entry works <ArrowRight size={16} aria-hidden="true" /></a>
+        </div>
+        <div class="frame"><Shot name="express-entry" label="Express entry with queued tasks" size="1600 × 1100" ratio="16/11" /></div>
+      </div>
+    </div>
+
+    <div class="panel reveal">
+      <div class="split">
+        <div class="copy">
+          <p class="eyebrow">Talk about it</p>
+          <h2>Comments with screenshots, right on the task</h2>
+          <p class="lede">Keep the discussion next to the work, with images, links and rich text.</p>
+          <div class="fcards">
+            <div class="fcard"><MessageSquare aria-hidden="true" /><div><h3>Task comments</h3><p>Edit or remove your own; admins can moderate.</p></div></div>
+            <div class="fcard"><Paperclip aria-hidden="true" /><div><h3>Rich task descriptions</h3><p>Formatting, pasted images and links between tasks.</p></div></div>
+          </div>
+        </div>
+        <div class="frame"><Shot name="task-comments" label="Task dialog with comments and a screenshot" size="1600 × 1100" ratio="16/11" /></div>
+      </div>
+    </div>
+
+    <div class="panel alt flip reveal">
+      <div class="split">
+        <div class="copy">
+          <p class="eyebrow">Works with your AI tools</p>
+          <h2>Let Claude file the tasks for you</h2>
+          <p class="lede">A built-in MCP server lets Claude, Cursor and others create, search and update tasks by name.</p>
+          <div class="fcards">
+            <div class="fcard"><Plug aria-hidden="true" /><div><h3>Standard MCP endpoint</h3><p>Point any MCP client at your own server.</p></div></div>
+            <div class="fcard"><KeyRound aria-hidden="true" /><div><h3>Scoped, revocable tokens</h3><p>Read-only or read and write, one workspace each.</p></div></div>
+          </div>
+          <a class="more" href="/docs/mcp/">Connect an AI tool <ArrowRight size={16} aria-hidden="true" /></a>
+        </div>
+        <div class="frame"><Shot name="mcp" label="Claude creating a task in Nutmeg" size="1600 × 1100" ratio="16/11" /></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="band reveal">
+      <p class="eyebrow">Own your data</p>
+      <h2>Your server. Your files. Your rules.</h2>
+      <p class="lede">Nutmeg never phones home. You decide where everything lives, and the database keeps every workspace apart.</p>
+      <div class="tiles">
+        <div class="tile"><HardDrive aria-hidden="true" /><h3>Files where you want them</h3><p>This server's disk, with the folder shown so you can manage it from the terminal, or any S3 bucket.</p></div>
+        <div class="tile"><DatabaseBackup aria-hidden="true" /><h3>One-click backups</h3><p>Take, download and delete database backups from the operator panel. Nightly ones run on their own.</p></div>
+        <div class="tile"><ShieldCheck aria-hidden="true" /><h3>Isolated by the database</h3><p>Postgres row-level security keeps each workspace apart, even if application code slips.</p></div>
+        <div class="tile"><ServerCog aria-hidden="true" /><h3>A locked-down operator panel</h3><p>Two-factor sign-in, IP allowlist and an append-only audit log.</p></div>
+        <div class="tile"><EyeOff aria-hidden="true" /><h3>Private by design</h3><p>No telemetry, no tracking, no accounts with us.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block wrap">
+    <div class="install reveal">
+      <div>
+        <p class="eyebrow">Up and running</p>
+        <h2>Install in a few minutes</h2>
+        <p>Download the release to a server with Docker, then run one script. It creates your secrets, starts the database, app and HTTPS proxy, and prints your address.</p>
+        <ul class="checks">
+          <li><Check aria-hidden="true" /> Database migrations run automatically</li>
+          <li><Check aria-hidden="true" /> Works behind nginx, CloudPanel or Cloudflare</li>
+          <li><Check aria-hidden="true" /> One-command updates with automatic backup</li>
+        </ul>
+        <a class="btn" href="/docs/">Follow the step-by-step guide <ArrowRight class="arrow" aria-hidden="true" /></a>
+      </div>
 <pre><code>tar -xzf nutmeg-*.tar.gz && cd nutmeg-*
 ./scripts/setup.sh</code></pre>
-    <p class="sub">The script generates your secrets, starts the database, app and HTTPS proxy, and prints your URL. <a href="/install/">Read the full guide →</a></p>
+    </div>
+  </section>
+
+  <section class="block wrap" id="requirements">
+    <div class="section-head">
+      <p class="eyebrow">System requirements</p>
+      <h2>What you need</h2>
+      <p>A small Linux server. With Docker, PostgreSQL, the app and HTTPS are all bundled.</p>
+    </div>
+    <div class="narrow" style="margin-inline:auto"><Requirements compact /></div>
+    <p class="sub" style="text-align:center"><a href="/docs/requirements/">Full requirements, including a manual install →</a></p>
   </section>
 
   <section class="block wrap narrow">
@@ -59,36 +165,22 @@ const faq = [
     </figure>
   </section>
 
-  <section class="block wrap">
-    <h2>Features</h2>
-    <p class="sub">Everything a small team needs, nothing it doesn't.</p>
-    <div class="feature-list">
-      {features.map(([Icon, t, d], i) => (
-        <article class="feature reveal" style={`--i:${i % 3}`}>
-          <span class="feature-icon"><Icon size={26} stroke-width={1.8} aria-hidden="true" /></span>
-          <div><h3>{t}</h3><p>{d}</p></div>
-        </article>
-      ))}
-    </div>
-  </section>
-
   <section class="block wrap narrow">
-    <div class="card support-card reveal">
-      <h2>Support the project</h2>
-      <p class="sub">Nutmeg is free and open source, built and maintained in spare time. If it saves you time or money, a coffee helps keep development going. It's entirely optional.</p>
-      <a class="btn support" href={SUPPORT} target="_blank" rel="noopener"><span class="heart" aria-hidden="true">♥</span> Buy me a coffee</a>
-    </div>
-  </section>
-
-  <section class="block wrap narrow" id="requirements">
-    <h2>What you need</h2>
-    <p class="sub">Nutmeg runs on a small Linux server. With Docker, PostgreSQL, the app and HTTPS are all bundled.</p>
-    <Requirements compact />
-    <p class="sub"><a href="/install/#requirements">Full requirements, including a manual install →</a></p>
-  </section>
-
-  <section class="block wrap narrow">
-    <h2>Questions</h2>
+    <div class="section-head"><h2>Questions</h2></div>
     {faq.map(([q, a]) => <details><summary>{q}</summary><p>{a}</p></details>)}
+  </section>
+
+  <section class="wrap">
+    <div class="cta-band reveal">
+      <div>
+        <h2>Ready to own your project management?</h2>
+        <p>Free forever, MIT licensed. Follow the guide and be running before your coffee gets cold.</p>
+        <div class="cta">
+          <a class="btn lg light" href="/docs/"><Rocket class="arrow" aria-hidden="true" /> Get started</a>
+          <a class="btn lg support" href={SUPPORT} target="_blank" rel="noopener" style="color:#fff7ed;border-color:rgba(255,255,255,.5)"><span class="heart" aria-hidden="true">♥</span> Support the project</a>
+        </div>
+      </div>
+      <Illus name="cta" label="Friendly nutmeg illustration" size="1200 × 900" ratio="4/3" />
+    </div>
   </section>
 </Base>
