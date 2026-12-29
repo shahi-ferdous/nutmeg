@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3Icon,
   CalendarClockIcon,
   FolderIcon,
   FileSpreadsheetIcon,
@@ -94,6 +95,20 @@ export function AppSidebar({
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              {isAdmin ? (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={pathname === `/w/${workspace.slug}/report`}
+                    tooltip="Team report"
+                  >
+                    <Link href={`/w/${workspace.slug}/report`}>
+                      <BarChart3Icon />
+                      <span>Team report</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ) : null}
             </SidebarMenu>
           </SidebarGroup>
 

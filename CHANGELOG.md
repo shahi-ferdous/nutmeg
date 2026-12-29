@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Team report for workspace admins** (sidebar, *Team report*): for each member, how many tasks are assigned to them and still open, how many are overdue, and how many they completed today, over the last 7, 14 or 30 days, and all time, with a per-day grid. Completion is now recorded when a task moves into a Done status and credited to whoever was assigned at that moment. Tasks finished before this version use their last update as the date.
+
 ## 1.1.1
 
 - **Security update**: Next.js, better-auth, nodemailer and zod are updated to versions with security fixes, including fixes affecting Google and GitHub sign-in. Everyone on 1.1.0 or earlier should update.

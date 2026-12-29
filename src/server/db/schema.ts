@@ -370,6 +370,14 @@ export const task = pgTable(
     }),
     deadline: timestamp("deadline", { withTimezone: true }),
     rank: doublePrecision("rank").notNull(),
+    /**
+     * Set by a database trigger when the task enters a "done" status and
+     * cleared when it leaves. `completedBy` is the assignee at that moment.
+     */
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    completedBy: text("completed_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
@@ -386,6 +394,7 @@ export const task = pgTable(
     index("task_board_idx").on(t.projectId, t.statusId, t.rank),
     index("task_assignee_idx").on(t.assigneeId),
     index("task_deadline_idx").on(t.deadline),
+    index("task_completed_idx").on(t.workspaceId, t.completedAt),
   ],
 );
 
