@@ -185,6 +185,7 @@ export function AppSidebar({
           </SidebarMenu>
           <UserMenu
             user={user}
+            profileHref={`/w/${workspace.slug}/account`}
             settingsHref={
               isAdmin ? `/w/${workspace.slug}/settings/members` : null
             }

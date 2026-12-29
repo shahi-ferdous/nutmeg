@@ -1,7 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
+import {
+  ChevronsUpDownIcon,
+  LogOutIcon,
+  SettingsIcon,
+  UserIcon,
+} from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -22,9 +27,11 @@ import { authClient } from "@/lib/auth-client";
 export function UserMenu({
   user,
   settingsHref,
+  profileHref,
 }: {
   user: { name: string; email: string; image: string | null };
   settingsHref: string | null;
+  profileHref: string;
 }) {
   const router = useRouter();
 
@@ -86,6 +93,10 @@ export function UserMenu({
               <ThemeToggle />
             </div>
             <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => router.push(profileHref)}>
+              <UserIcon />
+              Profile
+            </DropdownMenuItem>
             {settingsHref ? (
               <DropdownMenuItem onSelect={() => router.push(settingsHref)}>
                 <SettingsIcon />

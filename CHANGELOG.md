@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Profile page**: everyone can now change their display name and their password (user menu, bottom of the sidebar, *Profile*). Changing the password asks for the current one and can sign out your other devices. People who sign in with Google or GitHub only see their name, since they have no Nutmeg password. Email stays fixed.
+
 ## 1.2.0
 
 - **Team report for workspace admins** (sidebar, *Team report*): for each member, how many tasks are assigned to them and still open, how many are overdue, and how many they completed today, over the last 7, 14 or 30 days, and all time, with a per-day grid. Completion is now recorded when a task moves into a Done status and credited to whoever was assigned at that moment. Tasks finished before this version use their last update as the date.
