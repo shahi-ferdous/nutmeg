@@ -2,7 +2,7 @@
 # Update a Docker install of Nutmeg to the latest release.
 #
 #   ./scripts/update.sh            # update to the latest release
-#   ./scripts/update.sh 0.2.0      # update to a specific version
+#   ./scripts/update.sh 1.0.0      # update to a specific version
 #   ./scripts/update.sh --check    # only report whether an update exists
 #
 # What it does: backs up the database, downloads the release archive and

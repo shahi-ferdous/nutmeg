@@ -105,7 +105,7 @@ export async function handleMcpRequest(request: Request): Promise<Response> {
           result: {
             protocolVersion: SUPPORTED.includes(asked) ? asked : SUPPORTED[0],
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: "nutmeg", version: "0.2.0" },
+            serverInfo: { name: "nutmeg", version: "1.0.0" },
             instructions: `Nutmeg workspace "${resolved.ctx.workspace.name}". Use names (not ids) for projects, statuses, types and people.`,
           },
         });

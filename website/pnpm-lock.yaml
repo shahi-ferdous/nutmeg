@@ -14,9 +14,9 @@ importers:
       '@fontsource-variable/geist':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/mrs-saint-delafield':
-        specifier: ^5.3.1
-        version: 5.3.1
+      '@fontsource/miss-fajardose':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/poppins':
         specifier: ^5.3.1
         version: 5.3.1
@@ -388,8 +388,8 @@ packages:
   '@fontsource-variable/geist@5.3.1':
     resolution: {integrity: sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==}
 
-  '@fontsource/mrs-saint-delafield@5.3.1':
-    resolution: {integrity: sha512-JYytzXwEfEyDrqs/st8BoFimAQ2L/6oh73eLWBdSqiR3yJnn8cQfdr8s9Woael/a2d3YLw/sFj1m+lzngVCR7g==}
+  '@fontsource/miss-fajardose@6.0.0':
+    resolution: {integrity: sha512-1+5sjPUyXPLwo4PKvAbNCvz87A3uhqTyZzNh2UQBQfcMKY+iCXbwAMCnQBztnfv6ZJb238RhL7NCd1drLdp9pw==}
 
   '@fontsource/poppins@5.3.1':
     resolution: {integrity: sha512-sH7ktN6Hs8VatX6SgvQCVDXk3HonZZNMPhjJT3PaY/4qhzDWKDcqydQG/550sqbjiSLrEqHTsr0EnAT+zcgq/A==}
@@ -1965,7 +1965,7 @@ snapshots:
 
   '@fontsource-variable/geist@5.3.1': {}
 
-  '@fontsource/mrs-saint-delafield@5.3.1': {}
+  '@fontsource/miss-fajardose@6.0.0': {}
 
   '@fontsource/poppins@5.3.1': {}
 

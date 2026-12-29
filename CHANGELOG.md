@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.2.0
+## 1.0.0
+
+The first stable release. Nutmeg now covers the full loop for a small team: plan, capture, discuss and connect to your other tools.
 
 **New**
 
@@ -11,7 +13,7 @@
 - **Storage settings in the operator panel** (`/admin/storage`): set up an S3-compatible bucket without editing `.env`, with a connection test. The secret is encrypted in the database and never shown again. If nothing is saved there, the `R2_*` variables are used as before.
 - **MCP server** (`/api/mcp`) and workspace API tokens (Settings → Integrations) so Claude, Cursor and other tools can create, search, comment on and update tasks. Tokens act as their creator in one workspace, can be read-only, expire and can be revoked.
 - Search (⌘K) now finds tasks and opens them directly (`?task=<id>` deep links).
-- Website: system requirements section.
+- Website: system requirements section, an MCP guide, and a refreshed maker's note.
 
 **Fixed**
 
