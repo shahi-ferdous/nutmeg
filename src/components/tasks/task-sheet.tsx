@@ -58,6 +58,7 @@ import {
 import type { Status, TaskType } from "@/server/db/schema";
 import type { TaskDetail } from "@/server/services/tasks";
 import type { BoardMember } from "@/components/board/board";
+import { TaskComments } from "@/components/tasks/task-comments";
 
 const NONE = "__none__";
 
@@ -75,6 +76,8 @@ export function TaskSheet({
   statuses,
   members,
   taskTypes,
+  currentUserId,
+  isAdmin,
   onClose,
   onUpdated,
   onDeleted,
@@ -84,6 +87,8 @@ export function TaskSheet({
   statuses: Status[];
   members: BoardMember[];
   taskTypes: TaskType[];
+  currentUserId: string;
+  isAdmin: boolean;
   onClose: () => void;
   onUpdated: (patch: {
     id: string;
@@ -439,6 +444,15 @@ export function TaskSheet({
                   onUploadImage={handleUpload}
                 />
               </section>
+
+              <Separator />
+
+              <TaskComments
+                slug={slug}
+                taskId={detail.task.id}
+                currentUserId={currentUserId}
+                isAdmin={isAdmin}
+              />
 
               <Separator />
 

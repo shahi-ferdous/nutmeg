@@ -22,6 +22,8 @@ export function ProjectView({
   members,
   taskTypes,
   view,
+  currentUserId,
+  isAdmin,
   openTaskId = null,
 }: {
   slug: string;
@@ -30,6 +32,8 @@ export function ProjectView({
   members: BoardMember[];
   taskTypes: TaskType[];
   view: "board" | "list";
+  currentUserId: string;
+  isAdmin: boolean;
   /** From `?task=`: open this task's panel (search results link here). */
   openTaskId?: string | null;
 }) {
@@ -211,6 +215,8 @@ export function ProjectView({
         statuses={statuses}
         members={members}
         taskTypes={taskTypes}
+        currentUserId={currentUserId}
+        isAdmin={isAdmin}
         onClose={closeTask}
         onUpdated={handleTaskUpdated}
         onDeleted={handleTaskDeleted}

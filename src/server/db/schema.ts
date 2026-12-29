@@ -422,6 +422,41 @@ export const taskLink = pgTable(
 );
 
 /* ────────────────────────────────────────────────────────────────────────────
+ * Comments
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+export const taskComment = pgTable(
+  "task_comment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => task.id, { onDelete: "cascade" }),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    /** Rich text (Tiptap JSON), including pasted screenshots. */
+    body: jsonb("body").$type<RichTextDoc>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    /** Set when the author changes the body after posting. */
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("task_comment_task_idx").on(t.taskId, t.createdAt),
+    index("task_comment_workspace_id_idx").on(t.workspaceId),
+  ],
+);
+
+/* ────────────────────────────────────────────────────────────────────────────
  * Attachments & audit
  * ──────────────────────────────────────────────────────────────────────────── */
 
@@ -570,5 +605,6 @@ export type TaskType = typeof taskType.$inferSelect;
 export type Task = typeof task.$inferSelect;
 export type TaskLink = typeof taskLink.$inferSelect;
 export type TaskLinkType = TaskLink["linkType"];
+export type TaskComment = typeof taskComment.$inferSelect;
 export type Attachment = typeof attachment.$inferSelect;
 export type AuditLogEntry = typeof auditLog.$inferSelect;

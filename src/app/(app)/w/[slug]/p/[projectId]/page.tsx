@@ -74,6 +74,8 @@ export default async function ProjectPage(
             taskTypes={taskTypes}
             view={view}
             openTaskId={taskParam}
+            currentUserId={ctx.user.id}
+            isAdmin={ctx.member.role === "admin"}
           />
         )}
       </div>

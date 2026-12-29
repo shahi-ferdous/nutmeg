@@ -78,6 +78,20 @@
       "when": 1790624402596,
       "tag": "0010_platform_admin_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798527226420,
+      "tag": "0011_task_comments",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798527226936,
+      "tag": "0012_task_comment_rls",
+      "breakpoints": true
     }
   ]
 }

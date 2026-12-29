@@ -17,6 +17,7 @@ import { RANK_STEP, rankBetween, ranksByPosition } from "@/lib/rank";
 import type { MembershipContext } from "@/server/auth-guard";
 import type { Transaction } from "@/server/db";
 import { tenantScope, withTenant } from "@/server/db/tenant";
+import { linkEmbeddedAttachments } from "./attachment-links";
 import {
   attachment,
   project,
@@ -323,6 +324,13 @@ export async function createTask(
       })
       .returning();
 
+    await linkEmbeddedAttachments(tx, {
+      workspaceId: ctx.workspace.id,
+      taskId: created.id,
+      projectId: created.projectId,
+      doc: created.description,
+    });
+
     return created;
   });
 }
@@ -391,6 +399,15 @@ export async function updateTask(
       })
       .where(eq(task.id, input.taskId))
       .returning();
+
+    if (input.description !== undefined) {
+      await linkEmbeddedAttachments(tx, {
+        workspaceId: ctx.workspace.id,
+        taskId: updated.id,
+        projectId: updated.projectId,
+        doc: updated.description,
+      });
+    }
 
     return updated;
   });

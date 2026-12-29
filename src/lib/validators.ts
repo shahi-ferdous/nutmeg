@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isEmptyDoc, isRichTextDoc, type RichTextDoc } from "@/lib/richtext";
 import { ALLOWED_IMAGE_TYPES } from "@/server/storage/limits";
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -139,3 +140,32 @@ export const deleteAttachmentSchema = z.object({ attachmentId: z.uuid() });
 export const bulkDeleteAttachmentsSchema = z.object({
   attachmentIds: z.array(z.uuid()).min(1).max(500),
 });
+
+/* ── comments ─────────────────────────────────────────────────────────────── */
+
+/** Comments are rich text; cap the stored JSON so one cannot bloat the table. */
+const MAX_COMMENT_JSON_CHARS = 100_000;
+
+export const commentBodySchema = z
+  .unknown()
+  .refine(
+    (value) => isRichTextDoc(value) && !isEmptyDoc(value),
+    "Write something or paste a screenshot first.",
+  )
+  .refine(
+    (value) => JSON.stringify(value).length <= MAX_COMMENT_JSON_CHARS,
+    "That comment is too long.",
+  )
+  .transform((value) => value as RichTextDoc);
+
+export const addCommentSchema = z.object({
+  taskId: z.uuid(),
+  body: commentBodySchema,
+});
+
+export const updateCommentSchema = z.object({
+  commentId: z.uuid(),
+  body: commentBodySchema,
+});
+
+export const deleteCommentSchema = z.object({ commentId: z.uuid() });

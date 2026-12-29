@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import dynamic from "next/dynamic";
+import { useRef, useState } from "react";
+import { ChevronRightIcon } from "lucide-react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/ui-ext/date-picker";
 import { Button } from "@/components/ui/button";
@@ -20,12 +22,30 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isEmptyDoc, type RichTextDoc } from "@/lib/richtext";
+import { cn } from "@/lib/utils";
+import { uploadImageFile } from "@/lib/upload";
 import { createTaskAction } from "@/server/actions/tasks";
 import type { Status, TaskType } from "@/server/db/schema";
 import type { TaskCardData } from "@/server/services/tasks";
 import type { BoardMember } from "@/components/board/board";
 
 const NONE = "__none__";
+
+// The editor (Tiptap) is heavy and most tasks are created without a
+// description, so it is only fetched when someone expands the field.
+const RichTextEditor = dynamic(
+  () =>
+    import("@/components/editor/rich-text-editor").then(
+      (mod) => mod.RichTextEditor,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-32 animate-pulse rounded-lg bg-muted" aria-hidden />
+    ),
+  },
+);
 
 type CreateTaskProps = {
   slug: string;
@@ -76,7 +96,10 @@ function CreateTaskForm({
   const [taskTypeId, setTaskTypeId] = useState(NONE);
   const [assigneeId, setAssigneeId] = useState(NONE);
   const [deadline, setDeadline] = useState<Date | null>(null);
+  const [showDescription, setShowDescription] = useState(false);
+  const [description, setDescription] = useState<RichTextDoc | null>(null);
   const [pending, setPending] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const status =
     statuses.find((item) => item.id === selectedStatus) ?? statuses[0];
@@ -94,6 +117,9 @@ function CreateTaskForm({
       taskTypeId: taskTypeId === NONE ? null : taskTypeId,
       assigneeId: assigneeId === NONE ? null : assigneeId,
       deadline: deadline ? deadline.toISOString() : null,
+      // Left out entirely when blank: expanding the field and typing nothing
+      // is the same as never opening it.
+      description: description && !isEmptyDoc(description) ? description : null,
     });
 
     if (!result.ok) {
@@ -128,7 +154,7 @@ function CreateTaskForm({
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form ref={formRef} onSubmit={handleSubmit}>
       <DialogHeader>
         <DialogTitle>New task</DialogTitle>
       </DialogHeader>
@@ -202,6 +228,37 @@ function CreateTaskForm({
             <Label>Deadline</Label>
             <DatePicker value={deadline} onChange={setDeadline} />
           </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => setShowDescription((open) => !open)}
+            aria-expanded={showDescription}
+            className="flex w-fit items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ChevronRightIcon
+              className={cn(
+                "size-4 transition-transform",
+                showDescription && "rotate-90",
+              )}
+            />
+            {showDescription ? "Description" : "Add description"}
+            {!showDescription ? (
+              <span className="text-xs text-muted-foreground/70">
+                (optional)
+              </span>
+            ) : null}
+          </button>
+          {showDescription ? (
+            <RichTextEditor
+              value={description}
+              onChange={setDescription}
+              onUploadImage={(file) => uploadImageFile(slug, file, null)}
+              onSubmit={() => formRef.current?.requestSubmit()}
+              placeholder="Steps to reproduce, context, links… paste screenshots right in."
+            />
+          ) : null}
         </div>
       </div>
 

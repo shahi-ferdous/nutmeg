@@ -69,9 +69,12 @@ function ToolbarButton({
 function EditorToolbar({
   editor,
   onPickImage,
+  compact = false,
 }: {
   editor: Editor;
   onPickImage: () => void;
+  /** Comment composer: only the controls people actually reach for. */
+  compact?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-0.5 border-b border-border/60 p-1">
@@ -89,13 +92,15 @@ function EditorToolbar({
       >
         <ItalicIcon />
       </ToolbarButton>
-      <ToolbarButton
-        label="Strikethrough"
-        active={editor.isActive("strike")}
-        onClick={() => editor.chain().focus().toggleStrike().run()}
-      >
-        <StrikethroughIcon />
-      </ToolbarButton>
+      {!compact ? (
+        <ToolbarButton
+          label="Strikethrough"
+          active={editor.isActive("strike")}
+          onClick={() => editor.chain().focus().toggleStrike().run()}
+        >
+          <StrikethroughIcon />
+        </ToolbarButton>
+      ) : null}
       <ToolbarButton
         label="Inline code"
         active={editor.isActive("code")}
@@ -103,20 +108,28 @@ function EditorToolbar({
       >
         <CodeIcon />
       </ToolbarButton>
-      <ToolbarButton
-        label="Heading"
-        active={editor.isActive("heading", { level: 2 })}
-        onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-      >
-        <Heading2Icon />
-      </ToolbarButton>
-      <ToolbarButton
-        label="Subheading"
-        active={editor.isActive("heading", { level: 3 })}
-        onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-      >
-        <Heading3Icon />
-      </ToolbarButton>
+      {!compact ? (
+        <ToolbarButton
+          label="Heading"
+          active={editor.isActive("heading", { level: 2 })}
+          onClick={() =>
+            editor.chain().focus().toggleHeading({ level: 2 }).run()
+          }
+        >
+          <Heading2Icon />
+        </ToolbarButton>
+      ) : null}
+      {!compact ? (
+        <ToolbarButton
+          label="Subheading"
+          active={editor.isActive("heading", { level: 3 })}
+          onClick={() =>
+            editor.chain().focus().toggleHeading({ level: 3 }).run()
+          }
+        >
+          <Heading3Icon />
+        </ToolbarButton>
+      ) : null}
       <ToolbarButton
         label="Bullet list"
         active={editor.isActive("bulletList")}
@@ -131,13 +144,15 @@ function EditorToolbar({
       >
         <ListOrderedIcon />
       </ToolbarButton>
-      <ToolbarButton
-        label="Quote"
-        active={editor.isActive("blockquote")}
-        onClick={() => editor.chain().focus().toggleBlockquote().run()}
-      >
-        <QuoteIcon />
-      </ToolbarButton>
+      {!compact ? (
+        <ToolbarButton
+          label="Quote"
+          active={editor.isActive("blockquote")}
+          onClick={() => editor.chain().focus().toggleBlockquote().run()}
+        >
+          <QuoteIcon />
+        </ToolbarButton>
+      ) : null}
       <ToolbarButton
         label="Add link"
         active={editor.isActive("link")}
@@ -158,7 +173,9 @@ function EditorToolbar({
       <ToolbarButton label="Insert image" onClick={onPickImage}>
         <ImageIcon />
       </ToolbarButton>
-      <div className="ml-auto flex items-center gap-0.5">
+      <div
+        className={cn("ml-auto flex items-center gap-0.5", compact && "hidden")}
+      >
         <ToolbarButton
           label="Undo"
           disabled={!editor.can().undo()}
@@ -184,21 +201,29 @@ export function RichTextEditor({
   onUploadImage,
   placeholder = "Add a description…",
   className,
+  compact = false,
+  onSubmit,
 }: {
   value: RichTextDoc | null;
   onChange: (doc: RichTextDoc) => void;
   onUploadImage?: UploadImage;
   placeholder?: string;
   className?: string;
+  /** Smaller toolbar and shorter field, for comment composers. */
+  compact?: boolean;
+  /** Called on ⌘/Ctrl+Enter. */
+  onSubmit?: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<Editor | null>(null);
   const [uploading, setUploading] = useState(false);
   const uploadRef = useRef(onUploadImage);
+  const submitRef = useRef(onSubmit);
 
   useEffect(() => {
     uploadRef.current = onUploadImage;
-  }, [onUploadImage]);
+    submitRef.current = onSubmit;
+  }, [onUploadImage, onSubmit]);
 
   const uploadAndInsert = useCallback(
     async (target: Editor | null, files: File[]) => {
@@ -239,8 +264,22 @@ export function RichTextEditor({
     content: value ?? EMPTY_DOC,
     editorProps: {
       attributes: {
-        class:
-          "prose-nutmeg min-h-24 px-3 py-2 text-sm outline-none focus:outline-none",
+        class: cn(
+          "prose-nutmeg px-3 py-2 text-sm outline-none focus:outline-none",
+          compact ? "min-h-16" : "min-h-24",
+        ),
+      },
+      handleKeyDown(_view, event) {
+        if (
+          event.key === "Enter" &&
+          (event.metaKey || event.ctrlKey) &&
+          submitRef.current
+        ) {
+          event.preventDefault();
+          submitRef.current();
+          return true;
+        }
+        return false;
       },
       handlePaste(_view, event) {
         const files = Array.from(event.clipboardData?.files ?? []);
@@ -296,6 +335,7 @@ export function RichTextEditor({
     >
       <EditorToolbar
         editor={editor}
+        compact={compact}
         onPickImage={() => fileInputRef.current?.click()}
       />
       {uploading ? (
