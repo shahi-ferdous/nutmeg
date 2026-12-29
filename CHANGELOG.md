@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- **Security update**: Next.js, better-auth, nodemailer and zod are updated to versions with security fixes, including fixes affecting Google and GitHub sign-in. Everyone on 1.1.0 or earlier should update.
+- The security page on the website now lists every library, container image and external service Nutmeg uses.
+
 ## 1.1.0
 
 
