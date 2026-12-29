@@ -73,12 +73,12 @@ export function AppSidebar({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
-                  isActive={pathname === `/w/${workspace.slug}/capture`}
-                  tooltip="Quick capture"
+                  isActive={pathname === `/w/${workspace.slug}/express`}
+                  tooltip="Express entry"
                 >
-                  <Link href={`/w/${workspace.slug}/capture`}>
+                  <Link href={`/w/${workspace.slug}/express`}>
                     <ZapIcon />
-                    <span>Quick capture</span>
+                    <span>Express entry</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

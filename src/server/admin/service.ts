@@ -9,7 +9,9 @@ import {
   type WorkspaceStatus,
 } from "@/server/db/schema";
 import { withPlatformAdmin } from "@/server/db/tenant";
+import { env } from "@/server/env";
 import { resolveStorage } from "@/server/storage/config";
+import { freeSpaceBytes } from "@/server/storage/local";
 import { StorageError } from "@/server/storage/errors";
 import {
   deleteObject,
@@ -324,6 +326,11 @@ export type StorageHealth = {
   configured: boolean;
   /** Where the active connection comes from. */
   source: "admin" | "env" | null;
+  kind: "s3" | "local" | null;
+  /** Local disk only: the folder as the app sees it, and as the host sees it. */
+  localDir: string | null;
+  localHostPath: string | null;
+  freeBytes: number | null;
   /** Set when a saved configuration exists but cannot be used. */
   problem: string | null;
   bucket: string | null;
@@ -343,7 +350,7 @@ export async function getStorageHealth(
   const config = resolution.status === "ok" ? resolution.config : null;
 
   let endpointHost: string | null = null;
-  if (config) {
+  if (config?.kind === "s3") {
     try {
       endpointHost = new URL(config.endpoint).host;
     } catch {
@@ -358,7 +365,13 @@ export async function getStorageHealth(
     configured: config !== null,
     source: config?.source ?? null,
     problem: resolution.status === "broken" ? resolution.reason : null,
-    bucket: config?.bucket ?? null,
+    kind: config?.kind ?? null,
+    localDir: config?.kind === "local" ? config.dir : null,
+    localHostPath:
+      config?.kind === "local" ? (env.LOCAL_STORAGE_HOST_PATH ?? null) : null,
+    freeBytes:
+      config?.kind === "local" ? await freeSpaceBytes(config.dir) : null,
+    bucket: config?.kind === "s3" ? config.bucket : null,
     endpointHost,
     lastActionAt: last?.createdAt ?? null,
     lastAction: last?.action ?? null,

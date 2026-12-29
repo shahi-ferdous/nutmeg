@@ -3,6 +3,7 @@ import { requireElevatedAdmin } from "@/server/admin/guard";
 import { getSavedStorageView } from "@/server/admin/storage-config";
 import { getStorageHealth } from "@/server/admin/service";
 import { env } from "@/server/env";
+import { freeSpaceBytes } from "@/server/storage/local";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,11 @@ export default async function AdminStoragePage() {
         source={health.source}
         problem={health.problem}
         appUrl={env.NEXT_PUBLIC_APP_URL}
+        localInfo={{
+          dir: env.LOCAL_STORAGE_DIR,
+          hostPath: env.LOCAL_STORAGE_HOST_PATH ?? null,
+          freeBytes: await freeSpaceBytes(env.LOCAL_STORAGE_DIR),
+        }}
       />
     </div>
   );

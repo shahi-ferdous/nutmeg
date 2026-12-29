@@ -92,7 +92,7 @@ describe("storage configuration", () => {
     const serialised = JSON.stringify([view, health]);
     expect(serialised).not.toContain("admin-secret-value");
     expect(serialised.toLowerCase()).not.toContain("secretaccesskey");
-    expect(view?.hasSecret).toBe(true);
+    expect(view && "hasSecret" in view && view.hasSecret).toBe(true);
     expect(health.source).toBe("admin");
   });
 
@@ -105,8 +105,10 @@ describe("storage configuration", () => {
       input({ secretAccessKey: "", bucket: "other-bucket" }),
     );
     const active = await resolveStorageConfig();
-    expect(active?.bucket).toBe("other-bucket");
-    expect(active?.secretAccessKey).toBe("admin-secret-value");
+    expect(active).toMatchObject({
+      bucket: "other-bucket",
+      secretAccessKey: "admin-secret-value",
+    });
   });
 
   it("requires a secret on first save", async () => {

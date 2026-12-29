@@ -70,6 +70,8 @@ fi
 
 cp .env.example .env
 chmod 600 .env
+# Where "store files on this server's disk" keeps them, as shown in /admin/storage.
+printf 'UPLOADS_HOST_PATH="%s/uploads"\n' "$(pwd)" >> .env
 if [ "$BEHIND_PROXY" = 1 ]; then
   {
     echo

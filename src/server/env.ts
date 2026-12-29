@@ -43,6 +43,19 @@ const schema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+  /**
+   * Keep files on this server's disk instead of an S3 bucket. The folder is
+   * fixed by the deployment (never typed into the web UI), so an admin cannot
+   * point the app at an arbitrary path.
+   */
+  STORAGE_DRIVER: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.enum(["local", "s3"]).optional(),
+  ),
+  /** Where local files live, as seen by the app (inside the container). */
+  LOCAL_STORAGE_DIR: z.string().default("./data/uploads"),
+  /** The same folder as seen from the host's terminal. Display only. */
+  LOCAL_STORAGE_HOST_PATH: optionalString,
   MAX_UPLOAD_BYTES: z.coerce
     .number()
     .int()

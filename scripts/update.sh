@@ -108,6 +108,9 @@ main() {
   #    yours first if you have changed them (or use docker-compose.override.yml).
   tar -xzf "$WORK/$NAME.tar.gz" --strip-components=1 -C .
 
+  # Remember where the uploads folder lives (shown in /admin/storage).
+  grep -q '^UPLOADS_HOST_PATH=' .env || printf 'UPLOADS_HOST_PATH="%s/uploads"\n' "$(pwd)" >> .env
+
   # 4. Pull the matching images and restart. Migrations run before the app.
   NUTMEG_VERSION="$TARGET"
   export NUTMEG_VERSION

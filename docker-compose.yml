@@ -29,14 +29,32 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      uploads-init:
+        condition: service_completed_successfully
     environment:
       NODE_ENV: production
+      # Used when you choose "This server's disk" for file storage. The host
+      # folder is ./uploads next to this file (override with UPLOADS_DIR).
+      LOCAL_STORAGE_DIR: /data/uploads
+      LOCAL_STORAGE_HOST_PATH: ${UPLOADS_HOST_PATH:-}
       # The app connects as the restricted role so row-level security applies.
       DATABASE_URL: postgres://nutmeg_app:${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}@db:5432/${POSTGRES_DB:-nutmeg}
     env_file:
       - .env
+    volumes:
+      - ${UPLOADS_DIR:-./uploads}:/data/uploads
     expose:
       - "3000"
+
+  # Creates the uploads folder and makes it writable by the app (uid 1001). Only
+  # used if you store files on this server's disk; the folder stays empty
+  # otherwise.
+  uploads-init:
+    image: alpine:3
+    command: ["sh", "-c", "mkdir -p /data/uploads && chown 1001:1001 /data/uploads"]
+    volumes:
+      - ${UPLOADS_DIR:-./uploads}:/data/uploads
+    restart: "no"
 
   caddy:
     image: caddy:2-alpine

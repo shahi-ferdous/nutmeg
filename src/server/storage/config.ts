@@ -12,7 +12,8 @@ import { env } from "@/server/env";
  * `R2_*` / `S3_*` environment variables (which is how every install worked
  * before the panel existed, so nothing changes for them).
  */
-export type StorageConfig = {
+export type S3StorageConfig = {
+  kind: "s3";
   source: "admin" | "env";
   endpoint: string;
   region: string;
@@ -22,22 +23,40 @@ export type StorageConfig = {
   forcePathStyle: boolean;
 };
 
-/** The non-secret shape stored in `platform_setting.value` (key `storage`). */
-export type StoredStorageSetting = {
-  provider: string;
-  endpoint: string;
-  region: string;
-  bucket: string;
-  accessKeyId: string;
-  /** Encrypted with `encryptSecret`. Never leaves the server. */
-  secretAccessKeyEnc: string;
-  forcePathStyle: boolean;
+/** Files on this server's disk. The folder comes from the deployment. */
+export type LocalStorageConfig = {
+  kind: "local";
+  source: "admin" | "env";
+  dir: string;
 };
+
+export type StorageConfig = S3StorageConfig | LocalStorageConfig;
+
+/** The non-secret shape stored in `platform_setting.value` (key `storage`). */
+export type StoredStorageSetting =
+  | { provider: "local" }
+  | {
+      provider: string;
+      endpoint: string;
+      region: string;
+      bucket: string;
+      accessKeyId: string;
+      /** Encrypted with `encryptSecret`. Never leaves the server. */
+      secretAccessKeyEnc: string;
+      forcePathStyle: boolean;
+    };
+
+export function localStorageConfig(
+  source: "admin" | "env",
+): LocalStorageConfig {
+  return { kind: "local", source, dir: env.LOCAL_STORAGE_DIR };
+}
 
 export const STORAGE_SETTING_KEY = "storage";
 
 /** The connection described by environment variables, if complete. */
 export function envStorageConfig(): StorageConfig | null {
+  if (env.STORAGE_DRIVER === "local") return localStorageConfig("env");
   const endpoint =
     env.R2_ENDPOINT ??
     (env.R2_ACCOUNT_ID
@@ -52,6 +71,7 @@ export function envStorageConfig(): StorageConfig | null {
     return null;
   }
   return {
+    kind: "s3",
     source: "env",
     endpoint,
     region: env.S3_REGION,
@@ -93,9 +113,17 @@ export async function resolveStorage(): Promise<StorageResolution> {
     const stored = await readStoredSetting();
     if (stored) {
       try {
+        if (stored.provider === "local" || !("secretAccessKeyEnc" in stored)) {
+          cached = {
+            at: Date.now(),
+            value: { status: "ok", config: localStorageConfig("admin") },
+          };
+          return cached.value;
+        }
         value = {
           status: "ok",
           config: {
+            kind: "s3",
             source: "admin",
             endpoint: stored.endpoint,
             region: stored.region,

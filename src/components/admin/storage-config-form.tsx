@@ -17,7 +17,15 @@ import {
 import type { SavedStorageView } from "@/server/admin/storage-config";
 import type { ProbeResult } from "@/server/storage/probe";
 
-type Provider = "r2" | "s3" | "minio" | "b2" | "other";
+type Provider = "r2" | "s3" | "minio" | "b2" | "other" | "local";
+
+export type LocalInfo = {
+  /** The folder as the app sees it (inside the container). */
+  dir: string;
+  /** The same folder on the host, when the deployment tells us. */
+  hostPath: string | null;
+  freeBytes: number | null;
+};
 
 const PRESETS: Record<
   Provider,
@@ -57,6 +65,13 @@ const PRESETS: Record<
     pathStyle: true,
     hint: "Path-style addressing is normally required.",
   },
+  local: {
+    label: "This server's disk",
+    endpoint: "",
+    region: "auto",
+    pathStyle: false,
+    hint: "No bucket needed. Files are kept in a folder on the machine running Nutmeg.",
+  },
   other: {
     label: "Other S3-compatible",
     endpoint: "https://",
@@ -71,22 +86,25 @@ export function StorageConfigForm({
   source,
   problem,
   appUrl,
+  localInfo,
 }: {
   saved: SavedStorageView | null;
   source: "admin" | "env" | null;
   problem: string | null;
   appUrl: string;
+  localInfo: LocalInfo;
 }) {
   const router = useRouter();
   const [provider, setProvider] = useState<Provider>(
     (saved?.provider as Provider) ?? "r2",
   );
-  const [endpoint, setEndpoint] = useState(saved?.endpoint ?? "");
-  const [region, setRegion] = useState(saved?.region ?? "auto");
-  const [bucket, setBucket] = useState(saved?.bucket ?? "");
-  const [accessKeyId, setAccessKeyId] = useState(saved?.accessKeyId ?? "");
+  const s3Saved = saved && "endpoint" in saved ? saved : null;
+  const [endpoint, setEndpoint] = useState(s3Saved?.endpoint ?? "");
+  const [region, setRegion] = useState(s3Saved?.region ?? "auto");
+  const [bucket, setBucket] = useState(s3Saved?.bucket ?? "");
+  const [accessKeyId, setAccessKeyId] = useState(s3Saved?.accessKeyId ?? "");
   const [secret, setSecret] = useState("");
-  const [pathStyle, setPathStyle] = useState(saved?.forcePathStyle ?? false);
+  const [pathStyle, setPathStyle] = useState(s3Saved?.forcePathStyle ?? false);
   const [busy, setBusy] = useState<null | "test" | "save" | "clear">(null);
   const [result, setResult] = useState<ProbeResult | null>(null);
 
@@ -103,15 +121,18 @@ export function StorageConfigForm({
     setPathStyle(preset.pathStyle);
   }
 
-  const payload = () => ({
-    provider,
-    endpoint,
-    region,
-    bucket,
-    accessKeyId,
-    secretAccessKey: secret,
-    forcePathStyle: pathStyle,
-  });
+  const payload = () =>
+    provider === "local"
+      ? { provider }
+      : {
+          provider,
+          endpoint,
+          region,
+          bucket,
+          accessKeyId,
+          secretAccessKey: secret,
+          forcePathStyle: pathStyle,
+        };
 
   async function run(kind: "test" | "save") {
     setBusy(kind);
@@ -209,76 +230,125 @@ export function StorageConfigForm({
           </p>
         </div>
 
-        <div className="grid gap-1.5">
-          <Label htmlFor="endpoint">Endpoint</Label>
-          <Input
-            id="endpoint"
-            value={endpoint}
-            onChange={(e) => setEndpoint(e.target.value)}
-            placeholder={PRESETS[provider].endpoint}
-            autoComplete="off"
-            required
-          />
-        </div>
+        {provider === "local" ? (
+          <div className="grid gap-3 rounded-lg bg-muted p-3 text-sm">
+            <div>
+              <div className="text-xs text-muted-foreground">
+                Folder on the server
+              </div>
+              <code className="break-all text-xs">
+                {localInfo.hostPath ??
+                  "uploads/ (inside your Nutmeg install folder)"}
+              </code>
+              {localInfo.hostPath ? (
+                <div className="text-xs text-muted-foreground">
+                  The app sees it as <code>{localInfo.dir}</code>
+                </div>
+              ) : null}
+            </div>
+            {localInfo.freeBytes !== null ? (
+              <div className="text-xs text-muted-foreground">
+                Free disk space:{" "}
+                <strong className="text-foreground">
+                  {(localInfo.freeBytes / 1024 ** 3).toFixed(1)} GB
+                </strong>
+              </div>
+            ) : null}
+            <ul className="list-disc pl-5 text-xs text-muted-foreground">
+              <li>
+                Open that folder over SSH any time. Each workspace has its own
+                folder: <code>workspaces/&lt;id&gt;/files/</code>.
+              </li>
+              <li>
+                To remove everything, delete the folder from the terminal
+                (usually <code>sudo rm -rf uploads</code> in the install
+                folder), then clear stale entries with “Compare with storage” in
+                a workspace’s storage settings.
+              </li>
+              <li>
+                Database backups do <strong>not</strong> include these files.
+                Back the folder up too.
+              </li>
+              <li>
+                If you use a reverse proxy, allow request bodies of at least 8
+                MB (nginx: <code>client_max_body_size 8m;</code>).
+              </li>
+            </ul>
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-1.5">
+              <Label htmlFor="endpoint">Endpoint</Label>
+              <Input
+                id="endpoint"
+                value={endpoint}
+                onChange={(e) => setEndpoint(e.target.value)}
+                placeholder={PRESETS[provider].endpoint}
+                autoComplete="off"
+                required
+              />
+            </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid gap-1.5">
-            <Label htmlFor="bucket">Bucket</Label>
-            <Input
-              id="bucket"
-              value={bucket}
-              onChange={(e) => setBucket(e.target.value)}
-              autoComplete="off"
-              required
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="region">Region</Label>
-            <Input
-              id="region"
-              value={region}
-              onChange={(e) => setRegion(e.target.value)}
-              autoComplete="off"
-              required
-            />
-          </div>
-        </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="bucket">Bucket</Label>
+                <Input
+                  id="bucket"
+                  value={bucket}
+                  onChange={(e) => setBucket(e.target.value)}
+                  autoComplete="off"
+                  required
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="region">Region</Label>
+                <Input
+                  id="region"
+                  value={region}
+                  onChange={(e) => setRegion(e.target.value)}
+                  autoComplete="off"
+                  required
+                />
+              </div>
+            </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid gap-1.5">
-            <Label htmlFor="akid">Access key ID</Label>
-            <Input
-              id="akid"
-              value={accessKeyId}
-              onChange={(e) => setAccessKeyId(e.target.value)}
-              autoComplete="off"
-              required
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="secret">Secret access key</Label>
-            <Input
-              id="secret"
-              type="password"
-              value={secret}
-              onChange={(e) => setSecret(e.target.value)}
-              placeholder={saved ? "Saved. Leave blank to keep it" : ""}
-              autoComplete="new-password"
-              required={!saved}
-            />
-          </div>
-        </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="akid">Access key ID</Label>
+                <Input
+                  id="akid"
+                  value={accessKeyId}
+                  onChange={(e) => setAccessKeyId(e.target.value)}
+                  autoComplete="off"
+                  required
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="secret">Secret access key</Label>
+                <Input
+                  id="secret"
+                  type="password"
+                  value={secret}
+                  onChange={(e) => setSecret(e.target.value)}
+                  placeholder={s3Saved ? "Saved. Leave blank to keep it" : ""}
+                  autoComplete="new-password"
+                  required={!s3Saved}
+                />
+              </div>
+            </div>
 
-        <div className="flex items-center gap-3">
-          <Switch
-            id="pathstyle"
-            checked={pathStyle}
-            onCheckedChange={setPathStyle}
-          />
-          <Label htmlFor="pathstyle">
-            Path-style addressing (MinIO and similar)
-          </Label>
-        </div>
+            <div className="flex items-center gap-3">
+              <Switch
+                id="pathstyle"
+                checked={pathStyle}
+                onCheckedChange={setPathStyle}
+              />
+              <Label htmlFor="pathstyle">
+                Path-style addressing (MinIO and similar)
+              </Label>
+            </div>
+          </>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -292,7 +362,9 @@ export function StorageConfigForm({
           </Button>
           <Button type="submit" disabled={busy !== null}>
             {busy === "save" ? <Loader2Icon className="animate-spin" /> : null}
-            Test and save
+            {provider === "local"
+              ? "Test and use this server's disk"
+              : "Test and save"}
           </Button>
           {saved ? (
             <Button
@@ -327,28 +399,30 @@ export function StorageConfigForm({
         ) : null}
       </form>
 
-      <section className="flex max-w-2xl flex-col gap-2 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
-        <h2 className="font-medium">Bucket CORS</h2>
-        <p className="text-sm text-muted-foreground">
-          Browsers upload straight to the bucket, so it must allow this app’s
-          origin. Paste this into the bucket’s CORS settings.
-        </p>
-        <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-xs">
-          {cors}
-        </pre>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="self-start"
-          onClick={() => {
-            void navigator.clipboard.writeText(cors);
-            toast.success("CORS JSON copied");
-          }}
-        >
-          Copy
-        </Button>
-      </section>
+      {provider === "local" ? null : (
+        <section className="flex max-w-2xl flex-col gap-2 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+          <h2 className="font-medium">Bucket CORS</h2>
+          <p className="text-sm text-muted-foreground">
+            Browsers upload straight to the bucket, so it must allow this app’s
+            origin. Paste this into the bucket’s CORS settings.
+          </p>
+          <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-xs">
+            {cors}
+          </pre>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => {
+              void navigator.clipboard.writeText(cors);
+              toast.success("CORS JSON copied");
+            }}
+          >
+            Copy
+          </Button>
+        </section>
+      )}
     </div>
   );
 }

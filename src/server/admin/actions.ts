@@ -203,11 +203,14 @@ export async function saveStorageConfigAction(
         action: "storage.config_update",
         targetType: "storage",
         // Never the secret.
-        metadata: {
-          provider: parsed.data.provider,
-          endpoint: parsed.data.endpoint,
-          bucket: parsed.data.bucket,
-        },
+        metadata:
+          parsed.data.provider === "local"
+            ? { provider: "local" }
+            : {
+                provider: parsed.data.provider,
+                endpoint: parsed.data.endpoint,
+                bucket: parsed.data.bucket,
+              },
       });
     }
     return ok(result);

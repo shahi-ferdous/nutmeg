@@ -10,7 +10,21 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "../env";
-import { resolveStorageConfig, type StorageConfig } from "./config";
+import {
+  resolveStorageConfig,
+  type LocalStorageConfig,
+  type S3StorageConfig,
+} from "./config";
+import {
+  copyLocal,
+  deleteLocal,
+  explainLocalError,
+  listLocal,
+  readHeadLocal,
+  statLocal,
+  writeLocal,
+} from "./local";
+import { signToken } from "../crypto";
 import { StorageError } from "./errors";
 import { PRESIGN_PUT_TTL_SECONDS } from "./limits";
 
@@ -25,7 +39,7 @@ import { PRESIGN_PUT_TTL_SECONDS } from "./limits";
 /** One live S3 client per distinct connection; rebuilt when the config changes. */
 let cached: { fingerprint: string; client: S3Client } | null = null;
 
-export function buildS3Client(config: StorageConfig): S3Client {
+export function buildS3Client(config: S3StorageConfig): S3Client {
   return new S3Client({
     region: config.region,
     forcePathStyle: config.forcePathStyle,
@@ -37,9 +51,14 @@ export function buildS3Client(config: StorageConfig): S3Client {
   });
 }
 
-async function active(): Promise<{ client: S3Client; bucket: string }> {
+type Active =
+  | { kind: "s3"; client: S3Client; bucket: string }
+  | { kind: "local"; config: LocalStorageConfig };
+
+async function active(): Promise<Active> {
   const config = await resolveStorageConfig();
   if (!config) throw new StorageError("NOT_CONFIGURED");
+  if (config.kind === "local") return { kind: "local", config };
   const fingerprint = JSON.stringify([
     config.endpoint,
     config.region,
@@ -51,7 +70,7 @@ async function active(): Promise<{ client: S3Client; bucket: string }> {
   if (!cached || cached.fingerprint !== fingerprint) {
     cached = { fingerprint, client: buildS3Client(config) };
   }
-  return { client: cached.client, bucket: config.bucket };
+  return { kind: "s3", client: cached.client, bucket: config.bucket };
 }
 
 export async function assertStorageConfigured(): Promise<void> {
@@ -97,6 +116,20 @@ export type ObjectMetadata = {
   etag: string | null;
 };
 
+/** Same-origin URL that serves/accepts a file on local disk. Signed and short-lived. */
+export type LocalTokenPayload = {
+  op: "put" | "get";
+  key: string;
+  exp: number;
+  type: string;
+  size?: number;
+  name?: string;
+};
+
+function localUrl(payload: LocalTokenPayload): string {
+  return `/api/storage/local/${signToken(payload)}`;
+}
+
 /** Short-lived URL the browser PUTs the file to. Bytes never touch the server. */
 export async function generateUploadUrl(
   key: string,
@@ -104,12 +137,21 @@ export async function generateUploadUrl(
   contentLength: number,
   ttl: number = PRESIGN_PUT_TTL_SECONDS,
 ): Promise<string> {
-  const { client, bucket } = await active();
+  const a = await active();
+  if (a.kind === "local") {
+    return localUrl({
+      op: "put",
+      key,
+      type: contentType,
+      size: contentLength,
+      exp: Date.now() + ttl * 1000,
+    });
+  }
   try {
     return await getSignedUrl(
-      client,
+      a.client,
       new PutObjectCommand({
-        Bucket: bucket,
+        Bucket: a.bucket,
         Key: key,
         ContentType: contentType,
         ContentLength: contentLength,
@@ -124,14 +166,24 @@ export async function generateUploadUrl(
 /** Short-lived URL for reading one private object. */
 export async function generateDownloadUrl(
   key: string,
-  options: { filename?: string; ttl?: number } = {},
+  options: { filename?: string; ttl?: number; contentType?: string } = {},
 ): Promise<string> {
-  const { client, bucket } = await active();
+  const a = await active();
+  const ttl = options.ttl ?? env.STORAGE_PRESIGN_GET_TTL;
+  if (a.kind === "local") {
+    return localUrl({
+      op: "get",
+      key,
+      type: options.contentType ?? "application/octet-stream",
+      name: options.filename,
+      exp: Date.now() + ttl * 1000,
+    });
+  }
   try {
     return await getSignedUrl(
-      client,
+      a.client,
       new GetObjectCommand({
-        Bucket: bucket,
+        Bucket: a.bucket,
         Key: key,
         // Object keys are UUIDs and never reused, so the browser may cache the
         // bytes indefinitely. Set at read time so no client header is needed.
@@ -142,24 +194,25 @@ export async function generateDownloadUrl(
             }
           : {}),
       }),
-      { expiresIn: options.ttl ?? env.STORAGE_PRESIGN_GET_TTL },
+      { expiresIn: ttl },
     );
   } catch (error) {
     throw new StorageError("PRESIGN_FAILED", String(error));
   }
 }
 
-/** Server-side write. Not used for user uploads, which go straight to R2. */
+/** Server-side write. Not used for user uploads, which go straight to storage. */
 export async function putObject(
   key: string,
   body: Uint8Array,
   contentType: string,
 ): Promise<void> {
-  const { client, bucket } = await active();
+  const a = await active();
   try {
-    await client.send(
+    if (a.kind === "local") return await writeLocal(a.config, key, body);
+    await a.client.send(
       new PutObjectCommand({
-        Bucket: bucket,
+        Bucket: a.bucket,
         Key: key,
         Body: body,
         ContentType: contentType,
@@ -167,15 +220,28 @@ export async function putObject(
       }),
     );
   } catch (error) {
-    throw new StorageError("UNAVAILABLE", String(error));
+    throw new StorageError(
+      "UNAVAILABLE",
+      a.kind === "local" ? explainLocalError(error) : String(error),
+    );
   }
 }
 
 export async function headObject(key: string): Promise<ObjectMetadata | null> {
-  const { client, bucket } = await active();
+  const a = await active();
   try {
-    const result = await client.send(
-      new HeadObjectCommand({ Bucket: bucket, Key: key }),
+    if (a.kind === "local") {
+      const s = await statLocal(a.config, key);
+      return s
+        ? {
+            size: s.size,
+            contentType: null,
+            etag: `${s.size}-${Math.round(s.mtimeMs)}`,
+          }
+        : null;
+    }
+    const result = await a.client.send(
+      new HeadObjectCommand({ Bucket: a.bucket, Key: key }),
     );
     return {
       size: result.ContentLength ?? 0,
@@ -184,7 +250,10 @@ export async function headObject(key: string): Promise<ObjectMetadata | null> {
     };
   } catch (error) {
     if (isNotFound(error)) return null;
-    throw new StorageError("UNAVAILABLE", String(error));
+    throw new StorageError(
+      "UNAVAILABLE",
+      a.kind === "local" ? explainLocalError(error) : String(error),
+    );
   }
 }
 
@@ -197,11 +266,12 @@ export async function getObjectHead(
   key: string,
   bytes = 16,
 ): Promise<Uint8Array | null> {
-  const { client, bucket } = await active();
+  const a = await active();
   try {
-    const result = await client.send(
+    if (a.kind === "local") return await readHeadLocal(a.config, key, bytes);
+    const result = await a.client.send(
       new GetObjectCommand({
-        Bucket: bucket,
+        Bucket: a.bucket,
         Key: key,
         Range: `bytes=0-${Math.max(bytes - 1, 0)}`,
       }),
@@ -210,18 +280,27 @@ export async function getObjectHead(
     return await result.Body.transformToByteArray();
   } catch (error) {
     if (isNotFound(error)) return null;
-    throw new StorageError("UNAVAILABLE", String(error));
+    throw new StorageError(
+      "UNAVAILABLE",
+      a.kind === "local" ? explainLocalError(error) : String(error),
+    );
   }
 }
 
 /** Idempotent: a missing object is treated as already deleted. */
 export async function deleteObject(key: string): Promise<void> {
-  const { client, bucket } = await active();
+  const a = await active();
   try {
-    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    if (a.kind === "local") return await deleteLocal(a.config, key);
+    await a.client.send(
+      new DeleteObjectCommand({ Bucket: a.bucket, Key: key }),
+    );
   } catch (error) {
     if (isNotFound(error)) return;
-    throw new StorageError("DELETE_FAILED", String(error));
+    throw new StorageError(
+      "DELETE_FAILED",
+      a.kind === "local" ? explainLocalError(error) : String(error),
+    );
   }
 }
 
@@ -235,11 +314,14 @@ export async function listObjects(
   prefix: string,
   continuationToken?: string,
 ): Promise<{ objects: ListedObject[]; nextToken: string | null }> {
-  const { client, bucket } = await active();
+  const a = await active();
   try {
-    const result = await client.send(
+    if (a.kind === "local") {
+      return { objects: await listLocal(a.config, prefix), nextToken: null };
+    }
+    const result = await a.client.send(
       new ListObjectsV2Command({
-        Bucket: bucket,
+        Bucket: a.bucket,
         Prefix: prefix,
         ContinuationToken: continuationToken,
         MaxKeys: 1000,
@@ -255,7 +337,10 @@ export async function listObjects(
         : null,
     };
   } catch (error) {
-    throw new StorageError("UNAVAILABLE", String(error));
+    throw new StorageError(
+      "UNAVAILABLE",
+      a.kind === "local" ? explainLocalError(error) : String(error),
+    );
   }
 }
 
@@ -264,16 +349,20 @@ export async function copyObject(
   fromKey: string,
   toKey: string,
 ): Promise<void> {
-  const { client, bucket } = await active();
+  const a = await active();
   try {
-    await client.send(
+    if (a.kind === "local") return await copyLocal(a.config, fromKey, toKey);
+    await a.client.send(
       new CopyObjectCommand({
-        Bucket: bucket,
-        CopySource: `${bucket}/${fromKey}`,
+        Bucket: a.bucket,
+        CopySource: `${a.bucket}/${fromKey}`,
         Key: toKey,
       }),
     );
   } catch (error) {
-    throw new StorageError("UNAVAILABLE", String(error));
+    throw new StorageError(
+      "UNAVAILABLE",
+      a.kind === "local" ? explainLocalError(error) : String(error),
+    );
   }
 }

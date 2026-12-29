@@ -298,7 +298,7 @@ export function StorageSettings({
                     <AlertDialogDescription>
                       These files are not referenced by any live task, or belong
                       to an upload that never completed. Deleting removes them
-                      from R2 permanently.
+                      from storage permanently.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

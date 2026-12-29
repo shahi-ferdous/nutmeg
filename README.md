@@ -1,7 +1,7 @@
 # Nutmeg
 
 Open-source, self-hosted project and task management. Boards and lists, rich
-task descriptions and comments with pasted images, quick capture and spreadsheet
+task descriptions and comments with pasted images, express entry and spreadsheet
 import for bulk task entry, an MCP server for AI tools, multiple workspaces with roles and invite
 links, and database-level tenant isolation. MIT licensed, no telemetry.
 
@@ -472,6 +472,18 @@ Nothing is deleted, no storage is released, and the owner's account is untouched
 as it was. A reason can be recorded and is shown to the members.
 
 ### Storage settings
+
+Files can live on **this server's disk** or in an S3-compatible bucket. Pick
+*This server's disk* in **Storage** to keep them in the `uploads` folder next
+to `docker-compose.yml` (override with `UPLOADS_DIR`); the page shows the exact
+path and free space. The folder is fixed by the deployment, never typed into
+the web UI. Browse it over SSH, remove a workspace's files with
+`workspaces/<id>`, or delete the whole folder (`sudo rm -rf uploads`, as the app
+owns it) and use *Compare with storage* in workspace settings to clear stale
+entries. Database backups do not include the folder, so back it up too. Behind
+your own proxy, allow bodies of at least 8 MB. Not for multi-server setups: the
+disk is not shared between machines.
+
 
 **Storage** in the panel (`/admin/storage`) configures the S3-compatible bucket
 for the whole instance: provider preset, endpoint, bucket, region, keys and

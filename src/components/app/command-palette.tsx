@@ -103,7 +103,7 @@ export function CommandPalette({
 
   const viewItems = [
     { href: "my-tasks", label: "My Tasks", icon: <CalendarClockIcon /> },
-    { href: "capture", label: "Quick capture", icon: <ZapIcon /> },
+    { href: "express", label: "Express entry", icon: <ZapIcon /> },
     {
       href: "import",
       label: "Import tasks from a spreadsheet",

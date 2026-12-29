@@ -528,7 +528,10 @@ export async function createDownloadUrl(
   if (!file) return null;
   if (file.status !== "ready") throw new StorageError("NOT_READY");
 
-  const url = await generateDownloadUrl(file.storageKey);
+  const url = await generateDownloadUrl(file.storageKey, {
+    contentType: file.contentType,
+    filename: file.filename,
+  });
   return { url, expiresInSeconds: env.STORAGE_PRESIGN_GET_TTL };
 }
 

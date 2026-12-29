@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Store files on the server's own disk**: choose *This server's disk* in the operator panel's Storage page, no bucket needed. The page shows the folder and free space. Docker installs keep files in `./uploads` next to `docker-compose.yml`.
+- **Express entry** (renamed from Quick capture; the old address redirects): add a task with the round + button or ⌘/Ctrl+Enter, with the shortcut shown beside it. Screenshots can be pasted anywhere on the page. The final button reads "Create all N tasks".
+
 ## 1.0.0
 
 The first stable release. Nutmeg now covers the full loop for a small team: plan, capture, discuss and connect to your other tools.

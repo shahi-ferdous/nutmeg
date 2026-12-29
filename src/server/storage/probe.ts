@@ -6,6 +6,14 @@ import {
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
 import type { StorageConfig } from "./config";
+import {
+  deleteLocal,
+  ensureDir,
+  explainLocalError,
+  readHeadLocal,
+  statLocal,
+  writeLocal,
+} from "./local";
 import { buildS3Client } from "./r2";
 
 export type ProbeStep = { step: string; ok: boolean; detail?: string };
@@ -61,6 +69,7 @@ export function explainStorageError(error: unknown): string {
 export async function probeStorage(
   config: StorageConfig,
 ): Promise<ProbeResult> {
+  if (config.kind === "local") return probeLocal(config);
   const steps: ProbeStep[] = [];
   const client = buildS3Client(config);
   const key = `_healthcheck/${crypto.randomUUID()}.txt`;
@@ -130,4 +139,53 @@ export async function probeStorage(
   }
 
   return { ok: steps.every((s) => s.ok), steps };
+}
+
+async function probeLocal(
+  config: Extract<StorageConfig, { kind: "local" }>,
+): Promise<ProbeResult> {
+  const steps: ProbeStep[] = [];
+  const key = `_healthcheck/${crypto.randomUUID()}.txt`;
+  const body = new TextEncoder().encode("nutmeg storage probe");
+
+  async function run(step: string, fn: () => Promise<string | undefined>) {
+    try {
+      steps.push({ step, ok: true, detail: await fn() });
+      return true;
+    } catch (error) {
+      steps.push({ step, ok: false, detail: explainLocalError(error) });
+      return false;
+    }
+  }
+
+  if (
+    !(await run("folder", async () => {
+      await ensureDir(config.dir);
+      return undefined;
+    }))
+  )
+    return { ok: false, steps };
+  if (
+    !(await run("write", async () => {
+      await writeLocal(config, key, body);
+      return undefined;
+    }))
+  )
+    return { ok: false, steps };
+  await run("stat", async () => {
+    const s = await statLocal(config, key);
+    if (s?.size !== body.byteLength) throw new Error("size mismatch");
+    return `${s.size} bytes`;
+  });
+  await run("read", async () => {
+    const head = await readHeadLocal(config, key, 8);
+    if (!head?.length) throw new Error("empty");
+    return `${head.length} bytes read`;
+  });
+  await run("delete", async () => {
+    await deleteLocal(config, key);
+    if (await statLocal(config, key)) throw new Error("still present");
+    return undefined;
+  });
+  return { ok: steps.every((x) => x.ok), steps };
 }

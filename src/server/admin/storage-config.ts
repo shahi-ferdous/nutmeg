@@ -1,19 +1,20 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { encryptSecret } from "@/server/crypto";
+import { decryptSecret, encryptSecret } from "@/server/crypto";
 import { platformSetting } from "@/server/db/schema";
 import { withPlatformAdmin } from "@/server/db/tenant";
 import { UserError } from "@/server/errors";
 import {
   STORAGE_SETTING_KEY,
   invalidateStorageConfig,
-  type StorageConfig,
+  localStorageConfig,
+  type S3StorageConfig,
   type StoredStorageSetting,
 } from "@/server/storage/config";
 import { probeStorage, type ProbeResult } from "@/server/storage/probe";
 
-export const storageConfigInput = z.object({
+const s3Input = z.object({
   provider: z.enum(["r2", "s3", "minio", "b2", "other"]),
   endpoint: z
     .string()
@@ -36,20 +37,30 @@ export const storageConfigInput = z.object({
   secretAccessKey: z.string().max(512).default(""),
   forcePathStyle: z.boolean().default(false),
 });
+
+/** Files on this server's disk: nothing to enter, the folder is set by the deployment. */
+const localInput = z.object({ provider: z.literal("local") });
+
+export const storageConfigInput = z.discriminatedUnion("provider", [
+  s3Input,
+  localInput,
+]);
 export type StorageConfigInput = z.infer<typeof storageConfigInput>;
 
 /** Non-secret view of the saved configuration, for the form. */
-export type SavedStorageView = Omit<
-  StoredStorageSetting,
-  "secretAccessKeyEnc"
-> & {
-  hasSecret: true;
-};
+export type SavedStorageView =
+  | { provider: "local" }
+  | (Omit<
+      Extract<StoredStorageSetting, { endpoint: string }>,
+      "secretAccessKeyEnc"
+    > & {
+      hasSecret: true;
+    });
 
-export async function getSavedStorageView(
+async function readSetting(
   adminUserId: string,
-): Promise<SavedStorageView | null> {
-  const row = await withPlatformAdmin(adminUserId, async (tx) => {
+): Promise<StoredStorageSetting | null> {
+  return withPlatformAdmin(adminUserId, async (tx) => {
     const [r] = await tx
       .select({ value: platformSetting.value })
       .from(platformSetting)
@@ -57,28 +68,30 @@ export async function getSavedStorageView(
       .limit(1);
     return (r?.value as StoredStorageSetting | undefined) ?? null;
   });
+}
+
+export async function getSavedStorageView(
+  adminUserId: string,
+): Promise<SavedStorageView | null> {
+  const row = await readSetting(adminUserId);
   if (!row) return null;
+  if (row.provider === "local" || !("secretAccessKeyEnc" in row)) {
+    return { provider: "local" };
+  }
   const { secretAccessKeyEnc: _omit, ...rest } = row;
   void _omit;
   return { ...rest, hasSecret: true };
 }
 
 async function savedSecret(adminUserId: string): Promise<string | null> {
-  const row = await withPlatformAdmin(adminUserId, async (tx) => {
-    const [r] = await tx
-      .select({ value: platformSetting.value })
-      .from(platformSetting)
-      .where(eq(platformSetting.key, STORAGE_SETTING_KEY))
-      .limit(1);
-    return (r?.value as StoredStorageSetting | undefined) ?? null;
-  });
-  return row?.secretAccessKeyEnc ?? null;
+  const row = await readSetting(adminUserId);
+  return row && "secretAccessKeyEnc" in row ? row.secretAccessKeyEnc : null;
 }
 
 async function toCandidate(
   adminUserId: string,
-  input: StorageConfigInput,
-): Promise<{ config: StorageConfig; enc: string }> {
+  input: Extract<StorageConfigInput, { endpoint: string }>,
+): Promise<{ config: S3StorageConfig; enc: string }> {
   let enc: string;
   let secret = input.secretAccessKey;
   if (secret) {
@@ -86,7 +99,6 @@ async function toCandidate(
   } else {
     const existing = await savedSecret(adminUserId);
     if (!existing) throw new UserError("Enter the secret access key.");
-    const { decryptSecret } = await import("@/server/crypto");
     try {
       secret = decryptSecret(existing);
     } catch {
@@ -99,6 +111,7 @@ async function toCandidate(
   return {
     enc,
     config: {
+      kind: "s3",
       source: "admin",
       endpoint: input.endpoint,
       region: input.region,
@@ -114,28 +127,13 @@ export async function testStorageConfig(
   adminUserId: string,
   input: StorageConfigInput,
 ): Promise<ProbeResult> {
+  if (input.provider === "local")
+    return probeStorage(localStorageConfig("admin"));
   const { config } = await toCandidate(adminUserId, input);
   return probeStorage(config);
 }
 
-/** Saves only a configuration that passes the probe. */
-export async function saveStorageConfig(
-  adminUserId: string,
-  input: StorageConfigInput,
-): Promise<ProbeResult> {
-  const { config, enc } = await toCandidate(adminUserId, input);
-  const result = await probeStorage(config);
-  if (!result.ok) return result;
-
-  const value: StoredStorageSetting = {
-    provider: input.provider,
-    endpoint: config.endpoint,
-    region: config.region,
-    bucket: config.bucket,
-    accessKeyId: config.accessKeyId,
-    secretAccessKeyEnc: enc,
-    forcePathStyle: config.forcePathStyle,
-  };
+async function upsert(adminUserId: string, value: StoredStorageSetting) {
   await withPlatformAdmin(adminUserId, (tx) =>
     tx
       .insert(platformSetting)
@@ -146,6 +144,30 @@ export async function saveStorageConfig(
       }),
   );
   invalidateStorageConfig();
+}
+
+/** Saves only a configuration that passes the probe. */
+export async function saveStorageConfig(
+  adminUserId: string,
+  input: StorageConfigInput,
+): Promise<ProbeResult> {
+  if (input.provider === "local") {
+    const result = await probeStorage(localStorageConfig("admin"));
+    if (result.ok) await upsert(adminUserId, { provider: "local" });
+    return result;
+  }
+  const { config, enc } = await toCandidate(adminUserId, input);
+  const result = await probeStorage(config);
+  if (!result.ok) return result;
+  await upsert(adminUserId, {
+    provider: input.provider,
+    endpoint: config.endpoint,
+    region: config.region,
+    bucket: config.bucket,
+    accessKeyId: config.accessKeyId,
+    secretAccessKeyEnc: enc,
+    forcePathStyle: config.forcePathStyle,
+  });
   return result;
 }
 

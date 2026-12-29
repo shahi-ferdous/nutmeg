@@ -3,6 +3,7 @@ import {
   createCipheriv,
   createDecipheriv,
   createHash,
+  createHmac,
   hkdfSync,
   randomBytes,
   timingSafeEqual,
@@ -77,4 +78,48 @@ export function decryptSecret(stored: string): string {
     decipher.update(Buffer.from(body, "base64url")),
     decipher.final(),
   ]).toString("utf8");
+}
+
+/* ── signed, expiring tokens (local-disk file URLs) ───────────────────────── */
+
+function tokenKey(): Buffer {
+  return Buffer.from(
+    hkdfSync(
+      "sha256",
+      env.BETTER_AUTH_SECRET,
+      "nutmeg-secrets-v1",
+      "file-url-signing",
+      32,
+    ),
+  );
+}
+
+/** `<payload>.<hmac>`; the payload is JSON and carries its own expiry (`exp`, ms). */
+export function signToken(
+  payload: Record<string, unknown> & { exp: number },
+): string {
+  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const mac = createHmac("sha256", tokenKey()).update(body).digest("base64url");
+  return `${body}.${mac}`;
+}
+
+export function verifyToken<T extends { exp: number }>(
+  token: string,
+): T | null {
+  const [body, mac] = token.split(".");
+  if (!body || !mac) return null;
+  const expected = createHmac("sha256", tokenKey())
+    .update(body)
+    .digest("base64url");
+  if (!safeEqual(mac, expected)) return null;
+  try {
+    const payload = JSON.parse(
+      Buffer.from(body, "base64url").toString("utf8"),
+    ) as T;
+    return typeof payload.exp === "number" && payload.exp > Date.now()
+      ? payload
+      : null;
+  } catch {
+    return null;
+  }
 }

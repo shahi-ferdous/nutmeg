@@ -15,6 +15,11 @@ const groups = [
     ["MAX_UPLOAD_BYTES", "5242880", "Largest single image."],
     ["STORAGE_PRESIGN_GET_TTL", "3600", "Seconds a download link stays valid (max 604800)."],
   ]],
+  ["Storage on this server's disk (optional)", [
+    ["STORAGE_DRIVER", "", "Set to local to keep files on the server's disk. Or choose it in /admin/storage."],
+    ["UPLOADS_DIR", "./uploads", "Docker: host folder that holds the files (next to docker-compose.yml)."],
+    ["UPLOADS_HOST_PATH", "", "Set by setup.sh. The absolute host path shown in /admin/storage."],
+  ]],
   ["Storage (S3-compatible, optional)", [
     ["R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY", "", "Bucket credentials. Never exposed to browsers. Can also be set in the operator panel, which takes precedence."],
     ["R2_BUCKET", "", "Bucket name. Must be private."],

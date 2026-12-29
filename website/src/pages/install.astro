@@ -163,7 +163,8 @@ docker compose down -v     # DELETE all data too`,
     <p>Then set <code>ADMIN_ALLOWED_IPS="your.ip.address"</code> in <code>.env</code>, run <code>docker compose up -d</code>, and visit <code>/admin</code>. You'll enroll an authenticator app on first use. Without an allowlist the panel is reachable only from the server itself (for example, through <code>ssh -L 8080:localhost:3000</code>).</p>
 
     <h2 id="storage">7. File attachments (optional)</h2>
-    <p>Pasted images need an S3-compatible bucket. Without one, uploads are disabled and everything else works. Create a <strong>private</strong> bucket and an access key limited to it, then add to <code>.env</code>:</p>
+    <p><strong>Simplest option: use this server's disk.</strong> Sign in to <code>/admin</code>, open <strong>Storage</strong>, choose <em>This server's disk</em> and press <em>Test and use this server's disk</em>. Files go into the <code>uploads</code> folder inside your Nutmeg install folder (the page shows the exact path). You can browse it over SSH, and delete it with <code>sudo rm -rf uploads</code> if you ever want to start over. Database backups do not include it, so back that folder up too. Behind your own nginx, allow request bodies of at least 8 MB.</p>
+    <p>Prefer a separate bucket? Pasted images can also use an S3-compatible bucket. Without one, uploads are disabled and everything else works. Create a <strong>private</strong> bucket and an access key limited to it, then add to <code>.env</code>:</p>
     <h3>Cloudflare R2</h3>
 <pre><code>{c.r2}</code></pre>
     <h3>AWS S3, MinIO, Backblaze or others</h3>
@@ -182,7 +183,7 @@ docker compose down -v     # DELETE all data too`,
     <p>New workspaces get <code>WORKSPACE_STORAGE_LIMIT_BYTES</code> of attachment space (default 10 GiB). <code>MAX_MEMBERS_PER_WORKSPACE</code> caps members; <code>0</code> means unlimited. See the <a href="/docs/configuration/">configuration reference</a>.</p>
 
     <h2 id="backups">10. Backups</h2>
-    <p>A nightly database dump is stored in the <code>backups</code> Docker volume for 14 days. Copy it off the server regularly. Attachments live in your bucket, so back that up with your provider's tools.</p>
+    <p>A nightly database dump is stored in the <code>backups</code> Docker volume for 14 days. Copy it off the server regularly. Attachments live in your bucket (back it up with your provider's tools) or in the <code>uploads</code> folder if you chose this server's disk (copy that folder too).</p>
 <pre><code>{c.backup}</code></pre>
 
     <h2 id="upgrade">11. Upgrading</h2>

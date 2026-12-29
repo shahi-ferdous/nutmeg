@@ -6,6 +6,7 @@ import {
   CheckCircle2Icon,
   ImagePlusIcon,
   Loader2Icon,
+  PlusIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react";
@@ -26,7 +27,7 @@ type Entry = {
 const SELECT =
   "h-9 rounded-lg border border-input bg-background px-2.5 text-sm";
 
-export function QuickCapture({
+export function ExpressEntry({
   slug,
   projects,
   members,
@@ -45,6 +46,12 @@ export function QuickCapture({
   >(null);
   const [loaded, setLoaded] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [shortcut, setShortcut] = useState("Ctrl+Enter");
+  useEffect(() => {
+    queueMicrotask(() => {
+      if (/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut("⌘+Enter");
+    });
+  }, []);
 
   const project = projects.find((p) => p.id === projectId) ?? projects[0];
 
@@ -96,6 +103,34 @@ export function QuickCapture({
       if (path) setStaged((s) => [...s, path]);
     }
   }
+
+  // Paste a screenshot anywhere on the page: it lands in the card above.
+  // Reads `items` as well as `files`, since some browsers fill only one.
+  const addFilesRef = useRef(addFiles);
+  useEffect(() => {
+    addFilesRef.current = addFiles;
+  });
+  useEffect(() => {
+    function onPaste(e: ClipboardEvent) {
+      const data = e.clipboardData;
+      if (!data) return;
+      const files: File[] = [...data.files];
+      if (files.length === 0) {
+        for (const item of data.items) {
+          if (item.kind === "file") {
+            const f = item.getAsFile();
+            if (f) files.push(f);
+          }
+        }
+      }
+      if (files.some((f) => f.type.startsWith("image/"))) {
+        e.preventDefault();
+        void addFilesRef.current(files);
+      }
+    }
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
 
   function addEntry() {
     if (!text.trim() && staged.length === 0) return;
@@ -160,7 +195,7 @@ export function QuickCapture({
   if (projects.length === 0) {
     return (
       <p className="p-6 text-sm text-muted-foreground">
-        Create a project first. Quick capture adds tasks to a project.
+        Create a project first. Express entry adds tasks to a project.
       </p>
     );
   }
@@ -235,6 +270,111 @@ export function QuickCapture({
         </p>
       </div>
 
+      <div
+        className="flex flex-col gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          void addFiles([...e.dataTransfer.files]);
+        }}
+      >
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            const files = [...e.clipboardData.files];
+            if (files.some((f) => f.type.startsWith("image/"))) {
+              e.preventDefault();
+              void addFiles(files);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              addEntry();
+            }
+          }}
+          rows={4}
+          placeholder="Describe the task. Paste a screenshot, a link or notes."
+          className="resize-none bg-transparent text-sm outline-none"
+          autoFocus
+        />
+        {staged.length > 0 || uploading > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {staged.map((src) => (
+              <div key={src} className="group relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={src}
+                  alt=""
+                  className="h-16 rounded-md object-cover ring-1 ring-foreground/10"
+                />
+                <button
+                  type="button"
+                  aria-label="Remove image"
+                  className="absolute -right-1.5 -top-1.5 rounded-full bg-background p-0.5 shadow ring-1 ring-foreground/20"
+                  onClick={() => setStaged((s) => s.filter((x) => x !== src))}
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </div>
+            ))}
+            {uploading > 0 ? (
+              <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
+            ) : null}
+          </div>
+        ) : null}
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              void addFiles([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => fileRef.current?.click()}
+          >
+            <ImagePlusIcon /> Add images
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <Button
+          type="button"
+          size="icon-lg"
+          className="rounded-full"
+          aria-label="Add as a task"
+          disabled={(!text.trim() && staged.length === 0) || uploading > 0}
+          onClick={addEntry}
+        >
+          <PlusIcon />
+        </Button>
+        <p className="text-sm text-muted-foreground">
+          <span className="sm:hidden">Tap + to add this as a task.</span>
+          <span className="hidden sm:inline">
+            Click + or press{" "}
+            <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+              {shortcut}
+            </kbd>{" "}
+            to add this as a task.
+          </span>
+        </p>
+      </div>
+
+      {entries.length > 0 ? (
+        <h2 className="text-sm font-medium text-muted-foreground">
+          Ready to create ({entries.length})
+        </h2>
+      ) : null}
       <ul className="flex flex-col gap-3">
         {entries.map((entry, index) => {
           const parsed = parseCapture(entry.text, parseContext);
@@ -333,93 +473,6 @@ export function QuickCapture({
         })}
       </ul>
 
-      <div
-        className="flex flex-col gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          void addFiles([...e.dataTransfer.files]);
-        }}
-      >
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onPaste={(e) => {
-            const files = [...e.clipboardData.files];
-            if (files.some((f) => f.type.startsWith("image/"))) {
-              e.preventDefault();
-              void addFiles(files);
-            }
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              addEntry();
-            }
-          }}
-          rows={3}
-          placeholder="Paste a screenshot, a link or type a note. ⌘/Ctrl+Enter adds it as a task."
-          className="resize-none bg-transparent text-sm outline-none"
-          autoFocus
-        />
-        {staged.length > 0 || uploading > 0 ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {staged.map((src) => (
-              <div key={src} className="group relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={src}
-                  alt=""
-                  className="h-16 rounded-md object-cover ring-1 ring-foreground/10"
-                />
-                <button
-                  type="button"
-                  aria-label="Remove image"
-                  className="absolute -right-1.5 -top-1.5 rounded-full bg-background p-0.5 shadow ring-1 ring-foreground/20"
-                  onClick={() => setStaged((s) => s.filter((x) => x !== src))}
-                >
-                  <XIcon className="size-3" />
-                </button>
-              </div>
-            ))}
-            {uploading > 0 ? (
-              <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
-            ) : null}
-          </div>
-        ) : null}
-        <div className="flex items-center gap-2">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(e) => {
-              void addFiles([...(e.target.files ?? [])]);
-              e.target.value = "";
-            }}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => fileRef.current?.click()}
-          >
-            <ImagePlusIcon /> Add images
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="ml-auto"
-            disabled={(!text.trim() && staged.length === 0) || uploading > 0}
-            onClick={addEntry}
-          >
-            Add to list
-          </Button>
-        </div>
-      </div>
-
       <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <span className="text-sm text-muted-foreground">
           {entries.length === 0
@@ -431,8 +484,11 @@ export function QuickCapture({
           onClick={() => void createAll()}
         >
           {creating ? <Loader2Icon className="animate-spin" /> : null}
-          Create {entries.length || ""}{" "}
-          {entries.length === 1 ? "task" : "tasks"}
+          {entries.length === 1
+            ? "Create the task"
+            : entries.length > 1
+              ? `Create all ${entries.length} tasks`
+              : "Create tasks"}
         </Button>
       </div>
     </div>
