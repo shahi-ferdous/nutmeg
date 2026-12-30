@@ -41,8 +41,14 @@ export type TaskCardData = {
   rank: number;
   taskType: { id: string; name: string; color: string } | null;
   assignee: { id: string; name: string; image: string | null } | null;
+  /** Who added the task. Always set: the column is required. */
+  creator: { id: string; name: string; image: string | null };
+  createdAt: Date;
   linkCount: number;
 };
+
+/** The person who created the task, joined alongside the assignee. */
+const creator = alias(user, "creator");
 
 const taskCardSelection = {
   id: task.id,
@@ -57,6 +63,10 @@ const taskCardSelection = {
   assigneeId: user.id,
   assigneeName: user.name,
   assigneeImage: user.image,
+  creatorId: creator.id,
+  creatorName: creator.name,
+  creatorImage: creator.image,
+  createdAt: task.createdAt,
 };
 
 type TaskCardRow = {
@@ -72,6 +82,10 @@ type TaskCardRow = {
   assigneeId: string | null;
   assigneeName: string | null;
   assigneeImage: string | null;
+  creatorId: string;
+  creatorName: string;
+  creatorImage: string | null;
+  createdAt: Date;
 };
 
 function toTaskCard(row: TaskCardRow, linkCount = 0): TaskCardData {
@@ -98,6 +112,12 @@ function toTaskCard(row: TaskCardRow, linkCount = 0): TaskCardData {
             image: row.assigneeImage,
           }
         : null,
+    creator: {
+      id: row.creatorId,
+      name: row.creatorName,
+      image: row.creatorImage,
+    },
+    createdAt: row.createdAt,
     linkCount,
   };
 }
@@ -195,6 +215,7 @@ export async function listTasks(
       .from(task)
       .leftJoin(taskType, eq(taskType.id, task.taskTypeId))
       .leftJoin(user, eq(user.id, task.assigneeId))
+      .innerJoin(creator, eq(creator.id, task.createdBy))
       .innerJoin(status, eq(status.id, task.statusId))
       .where(and(...conditions))
       .orderBy(asc(task.rank), asc(task.createdAt));
@@ -212,6 +233,7 @@ export async function listMyTasks(
       .from(task)
       .leftJoin(taskType, eq(taskType.id, task.taskTypeId))
       .leftJoin(user, eq(user.id, task.assigneeId))
+      .innerJoin(creator, eq(creator.id, task.createdBy))
       .where(
         and(
           eq(task.workspaceId, ctx.workspace.id),
@@ -653,6 +675,7 @@ export type TaskDetail = {
     email: string;
     image: string | null;
   } | null;
+  creator: { id: string; name: string; image: string | null };
   status: { id: string; name: string; color: string; category: string } | null;
   project: { id: string; name: string } | null;
   attachments: {
@@ -685,6 +708,9 @@ export async function getTaskDetail(
         assigneeEmail: user.email,
         assigneeImage: user.image,
         assigneeId: user.id,
+        creatorId: creator.id,
+        creatorName: creator.name,
+        creatorImage: creator.image,
         statusName: status.name,
         statusColor: status.color,
         statusCategory: status.category,
@@ -694,6 +720,7 @@ export async function getTaskDetail(
       .from(task)
       .leftJoin(taskType, eq(taskType.id, task.taskTypeId))
       .leftJoin(user, eq(user.id, task.assigneeId))
+      .innerJoin(creator, eq(creator.id, task.createdBy))
       .leftJoin(status, eq(status.id, task.statusId))
       .leftJoin(project, eq(project.id, task.projectId))
       .where(and(eq(task.id, taskId), eq(task.workspaceId, ctx.workspace.id)))
@@ -778,6 +805,11 @@ export async function getTaskDetail(
             image: row.assigneeImage,
           }
         : null,
+      creator: {
+        id: row.creatorId,
+        name: row.creatorName,
+        image: row.creatorImage,
+      },
       status: row.statusId
         ? {
             id: row.statusId,

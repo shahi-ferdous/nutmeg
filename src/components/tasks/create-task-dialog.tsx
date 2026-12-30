@@ -201,6 +201,7 @@ function CreateTaskForm({
     const created = result.data;
     const member = members.find((item) => item.userId === assigneeId);
     const type = taskTypes.find((item) => item.id === taskTypeId);
+    const author = members.find((item) => item.userId === created.createdBy);
 
     onCreated({
       id: created.id,
@@ -215,6 +216,12 @@ function CreateTaskForm({
       assignee: member
         ? { id: member.userId, name: member.name, image: member.image }
         : null,
+      creator: {
+        id: created.createdBy,
+        name: author?.name ?? "You",
+        image: author?.image ?? null,
+      },
+      createdAt: created.createdAt,
       linkCount: 0,
     });
 

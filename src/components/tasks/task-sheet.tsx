@@ -44,7 +44,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, formatDateTime } from "@/lib/format";
 import { uploadImageFile } from "@/lib/upload";
 import type { RichTextDoc } from "@/lib/richtext";
 import {
@@ -474,6 +474,25 @@ export function TaskSheet({
                   onChange={patchDeadline}
                 />
               </div>
+              <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                <span>Created by</span>
+                <UserAvatar
+                  userId={detail.creator.id}
+                  name={detail.creator.name}
+                  image={detail.creator.image}
+                  className="size-4"
+                  fallbackClassName="text-[8px]"
+                />
+                <span className="font-medium text-foreground">
+                  {detail.creator.id === currentUserId
+                    ? "you"
+                    : detail.creator.name}
+                </span>
+                <span aria-hidden>·</span>
+                <time dateTime={new Date(detail.task.createdAt).toISOString()}>
+                  {formatDateTime(detail.task.createdAt)}
+                </time>
+              </p>
             </SheetHeader>
 
             <div className="flex flex-col gap-6 p-4">

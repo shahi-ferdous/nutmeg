@@ -17,8 +17,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { UserAvatar } from "@/components/app/user-avatar";
 import { DatePicker } from "@/components/ui-ext/date-picker";
-import { deadlineTone } from "@/lib/format";
+import { deadlineTone, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { updateTaskAction } from "@/server/actions/tasks";
@@ -114,13 +115,14 @@ export function TaskList({
             <TableHead className="w-44">Assignee</TableHead>
             <TableHead className="w-40">Type</TableHead>
             <TableHead className="w-40">Deadline</TableHead>
+            <TableHead className="w-44">Created by</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {ordered.length === 0 ? (
             <TableRow>
               <TableCell
-                colSpan={5}
+                colSpan={6}
                 className="h-24 text-center text-muted-foreground"
               >
                 No tasks yet.
@@ -206,6 +208,23 @@ export function TaskList({
                       tone === "today" && "[&_button]:text-brand",
                     )}
                   />
+                </TableCell>
+                <TableCell>
+                  <div
+                    className="flex min-w-0 items-center gap-2"
+                    title={`Created ${formatDateTime(task.createdAt)}`}
+                  >
+                    <UserAvatar
+                      userId={task.creator.id}
+                      name={task.creator.name}
+                      image={task.creator.image}
+                      className="size-5"
+                      fallbackClassName="text-[9px]"
+                    />
+                    <span className="truncate text-sm text-muted-foreground">
+                      {task.creator.name}
+                    </span>
+                  </div>
                 </TableCell>
               </TableRow>
             );
