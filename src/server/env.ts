@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import {
+  DEFAULT_MAX_FILE_BYTES,
   DEFAULT_MAX_IMAGE_BYTES,
   DEFAULT_PRESIGN_GET_TTL_SECONDS,
 } from "./storage/limits";
@@ -63,6 +64,12 @@ const schema = z.object({
     .int()
     .positive()
     .default(DEFAULT_MAX_IMAGE_BYTES),
+  /** Largest document (PDF, Office, CSV…) that can be attached. */
+  MAX_FILE_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(DEFAULT_MAX_FILE_BYTES),
   STORAGE_PRESIGN_GET_TTL: z.coerce
     .number()
     .int()

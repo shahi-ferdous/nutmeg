@@ -28,9 +28,9 @@ const USER_MESSAGES: Record<StorageErrorCode, string> = {
   PRESIGN_FAILED: "Could not start the upload. Please try again.",
   DELETE_FAILED: "Could not delete the file. Please try again.",
   UNSUPPORTED_TYPE:
-    "That file type is not supported. Use a JPEG, PNG, WebP or GIF.",
-  FILE_TOO_LARGE: "That image is too large.",
-  INVALID_UPLOAD: "That file does not look like a valid image.",
+    "That file type is not supported. Attach an image (JPEG, PNG, WebP, GIF) or a PDF, Word, Excel, PowerPoint, OpenDocument, CSV, text or ZIP file.",
+  FILE_TOO_LARGE: "That file is too large.",
+  INVALID_UPLOAD: "That file's contents don't match its type.",
   QUOTA_EXCEEDED: "Your workspace has reached its storage limit.",
   UPLOAD_INCOMPLETE: "The upload did not finish. Please try again.",
   NOT_READY: "That file is still being processed.",

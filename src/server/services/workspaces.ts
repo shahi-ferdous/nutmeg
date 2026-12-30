@@ -4,6 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import { slugify } from "@/lib/slug";
 import type { Transaction } from "@/server/db";
 import {
+  board,
   project,
   status,
   taskType,
@@ -81,6 +82,14 @@ export async function createProjectWithStatuses(
       createdBy: input.userId,
     })
     .returning({ id: project.id });
+
+  // Every project starts with one board; more can be added for modules.
+  await tx.insert(board).values({
+    workspaceId: input.workspaceId,
+    projectId: created.id,
+    name: "General",
+    createdBy: input.userId,
+  });
 
   await tx.insert(status).values(
     DEFAULT_STATUSES.map((s, index) => ({

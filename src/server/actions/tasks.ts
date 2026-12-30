@@ -39,6 +39,7 @@ export async function createTaskAction(input: {
   slug: string;
   projectId: string;
   statusId: string;
+  boardId?: string | null;
   title: string;
   description?: unknown;
   taskTypeId?: string | null;
@@ -51,6 +52,7 @@ export async function createTaskAction(input: {
     const created = await createTask(ctx, {
       projectId: parsed.projectId,
       statusId: parsed.statusId,
+      boardId: parsed.boardId ?? null,
       title: parsed.title,
       description: toDoc(input.description) ?? null,
       taskTypeId: parsed.taskTypeId ?? null,
@@ -71,6 +73,7 @@ export async function updateTaskAction(input: {
   assigneeId?: string | null;
   deadline?: string | null;
   statusId?: string;
+  boardId?: string;
 }): Promise<ActionResult<Task>> {
   return runAction(async () => {
     const parsed = updateTaskSchema.parse(input);
@@ -84,6 +87,7 @@ export async function updateTaskAction(input: {
       deadline:
         input.deadline === undefined ? undefined : (parsed.deadline ?? null),
       statusId: input.statusId,
+      boardId: parsed.boardId,
     });
     revalidatePath(`/w/${input.slug}`, "layout");
     return ok(updated);
@@ -201,6 +205,7 @@ export async function createTasksBatchAction(input: {
   slug: string;
   projectId: string;
   statusId: string;
+  boardId?: string | null;
   items: {
     title: string;
     description?: unknown;
@@ -219,6 +224,7 @@ export async function createTasksBatchAction(input: {
     const created = await createTasks(ctx, {
       projectId: parsed.projectId,
       statusId: parsed.statusId,
+      boardId: parsed.boardId ?? null,
       items: parsed.items.map((item) => ({
         title: item.title,
         description: toDoc(item.description) ?? null,

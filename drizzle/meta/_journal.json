@@ -134,6 +134,13 @@
       "when": 1798609078204,
       "tag": "0018_avatar_color",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798645993613,
+      "tag": "0019_project_boards",
+      "breakpoints": true
     }
   ]
 }

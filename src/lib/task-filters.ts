@@ -61,3 +61,10 @@ export function writeFilter(params: URLSearchParams, filter: TaskFilter) {
     params.set("assignee", filter.assignees.join(","));
   } else params.delete("assignee");
 }
+
+/** Manual is the drag order; the others order each column by date added. */
+export type TaskSort = "manual" | "newest" | "oldest";
+
+export function parseSort(value: unknown): TaskSort {
+  return value === "newest" || value === "oldest" ? value : "manual";
+}

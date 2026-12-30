@@ -5,6 +5,11 @@
 - **Filter the board and list by type and assignee.** Pick one or more types (Bug, Feature, Task, Chore, or *No type*) and one or more people (or *Unassigned*); the board shows only matching tasks with an "N of M" count. Filters are kept in the address, so a reload or a shared link shows the same view. Dragging still works while filtered.
 - **Coloured avatars**: initials now sit on one of 16 colours instead of the same grey for everyone. New accounts get the colour fewest people have, so a team gets distinct colours; existing accounts are given distinct colours by the update. A person's colour is the same everywhere and doesn't change if they're renamed.
 - **See who created a task**: the task panel shows *Created by* with the person and the date, and the list view has a *Created by* column. Everyone in the workspace can see it.
+- **Several boards per project.** Split a project into boards, for example one per module of an Android app (Login, Payments, Settings…). Boards share the project's columns and sit as tabs above the board, with a live task count and an *All boards* view. Admins add, rename and delete boards; deleting one moves its tasks to another board, never deletes them. *New task* adds to the board you're looking at, and the task panel can move a task to another board. Existing projects get a *General* board holding all their tasks. AI tools using MCP can name a board too.
+- **New tasks go to the top** of their column instead of the bottom, and so does a task moved to another status from the panel or the list.
+- **Sort by date added**: *Manual order* (drag and drop), *Newest first* or *Oldest first*, on the board and in the list. Dragging a card while sorted by date puts it at the top of its column.
+- **Attach documents to a task**: *Attach file* in the task panel (or drop files on it) takes PDF, Word, Excel, PowerPoint, OpenDocument, RTF, CSV, text, Markdown and ZIP files, up to 25 MB each (`MAX_FILE_BYTES`). Click a file to download it; the uploader or an admin can remove it. Documents are always downloaded, never opened as a web page, and their contents are checked against their type.
+- **Wider task panel**: it fills the screen on phones and grows with the window on larger screens (up to about 1000 px).
 - Fixed a mismatch in the board's screen-reader labels between the server and the browser.
 
 ## 1.3.2

@@ -23,8 +23,9 @@ import {
 } from "@/server/storage/r2";
 import { RESERVATION_TTL_MS } from "@/server/storage/limits";
 import {
-  assertImageSignature,
-  validateImageUpload,
+  assertFileSignature,
+  maxBytesFor,
+  validateUpload,
 } from "@/server/storage/validation";
 import { logStorageEvent } from "@/server/storage/log";
 
@@ -160,6 +161,8 @@ export type UploadTicket = {
   attachmentId: string;
   uploadUrl: string;
   key: string;
+  /** The Content-Type the PUT must carry (it is part of the signature). */
+  contentType: string;
   expiresInSeconds: number;
 };
 
@@ -177,7 +180,7 @@ export async function createUploadTicket(
   await assertStorageConfigured();
   assertWorkspaceActive(ctx);
 
-  const image = validateImageUpload(input);
+  const image = validateUpload(input);
   const key = buildObjectKey(ctx.workspace.id, image.extension);
 
   return withTenant(tenantScope(ctx), async (tx) => {
@@ -229,6 +232,7 @@ export async function createUploadTicket(
       attachmentId: created.id,
       uploadUrl,
       key,
+      contentType: image.mime,
       expiresInSeconds: 300,
     };
   });
@@ -285,16 +289,17 @@ export async function confirmUpload(
       throw new StorageError("UPLOAD_INCOMPLETE");
     }
 
-    if (meta.size > env.MAX_UPLOAD_BYTES) {
+    if (meta.size > maxBytesFor(row.contentType)) {
       await deleteObject(row.storageKey).catch(() => undefined);
       throw new StorageError("FILE_TOO_LARGE");
     }
 
     // The only point where the server can see the bytes: confirm the magic
     // number matches the declared type.
-    const head = await getObjectHead(row.storageKey);
+    // Enough to recognise any allowed type, and to spot binary posing as text.
+    const head = await getObjectHead(row.storageKey, 512);
     try {
-      assertImageSignature(head, row.contentType as never);
+      assertFileSignature(head, row.contentType, row.extension);
     } catch (error) {
       await deleteObject(row.storageKey).catch(() => undefined);
       logStorageEvent("upload.signature_rejected", {

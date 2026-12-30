@@ -70,13 +70,15 @@ To change the quota of an existing workspace:
 | Storage per workspace | `WORKSPACE_STORAGE_LIMIT_BYTES` | Atomic reservation before a presigned URL is issued |
 | Members per workspace | `MAX_MEMBERS_PER_WORKSPACE` (0 = unlimited) | Row-locked seat count on invite redemption |
 | Max image size | 5 MB (`MAX_UPLOAD_BYTES`) | Before signing, and the real size again on confirm |
-| Allowed types | JPEG, PNG, WebP, GIF | MIME allowlist + extension match + magic-number check |
+| Max document size | 25 MB (`MAX_FILE_BYTES`) | Before signing, and the real size again on confirm |
+| Allowed images | JPEG, PNG, WebP, GIF | MIME allowlist + extension match + magic-number check |
+| Allowed documents | PDF, Word, Excel, PowerPoint (old and new), OpenDocument, RTF, CSV, TXT, Markdown, ZIP | Typed by extension; container signature check (PDF, ZIP, OLE, RTF; text must have no NUL bytes); always served as a download |
 | Upload URL lifetime | 5 minutes | Presigned `PUT` |
 | Download URL lifetime | 1 hour (env-overridable) | Presigned `GET`, refreshed on every view |
 
 All limits live in `src/server/storage/limits.ts`. Sizes are bytes internally and
-shown as binary units (GiB). SVG is excluded: it is an XSS vector when served
-inline.
+shown as binary units (GiB). SVG and HTML are excluded: they are XSS vectors
+when served inline.
 
 ## How tenancy works
 
@@ -248,6 +250,7 @@ R2_PUBLIC_URL=""
 
 # Optional tuning
 MAX_UPLOAD_BYTES="5242880"        # 5 MB per image
+MAX_FILE_BYTES="26214400"         # 25 MB per document
 STORAGE_PRESIGN_GET_TTL="3600"    # 1 hour; max 604800 (7 days)
 ```
 

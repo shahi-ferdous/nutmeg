@@ -25,7 +25,7 @@ async function setup() {
 }
 
 describe("tasks", () => {
-  it("creates tasks ordered within a column", async () => {
+  it("puts new tasks at the top of their column", async () => {
     const { ctx, project, statuses } = await setup();
     const todo = statuses[0];
 
@@ -40,34 +40,40 @@ describe("tasks", () => {
       title: "Second",
     });
 
-    expect(second.rank).toBeGreaterThan(first.rank);
+    expect(second.rank).toBeLessThan(first.rank);
 
     const tasks = await listTasks(ctx, {
       projectId: project.id,
       includeCompleted: true,
     });
-    expect(tasks.map((task) => task.title)).toEqual(["First", "Second"]);
+    expect(tasks.map((task) => task.title)).toEqual(["Second", "First"]);
   });
 
   it("moves a task between columns and reorders within one", async () => {
     const { ctx, project, statuses } = await setup();
     const [todo, inProgress] = statuses;
 
-    const a = await createTask(ctx, {
+    // New tasks go on top, so creating C, B, A gives a column of A, B, C.
+    const c = await createTask(ctx, {
       projectId: project.id,
       statusId: todo.id,
-      title: "A",
+      title: "C",
     });
     const b = await createTask(ctx, {
       projectId: project.id,
       statusId: todo.id,
       title: "B",
     });
-    const c = await createTask(ctx, {
+    const a = await createTask(ctx, {
       projectId: project.id,
       statusId: todo.id,
-      title: "C",
+      title: "A",
     });
+    expect(
+      (
+        await listTasks(ctx, { projectId: project.id, includeCompleted: true })
+      ).map((task) => task.title),
+    ).toEqual(["A", "B", "C"]);
 
     // A, B, C -> A, C, B
     await moveTask(ctx, {
@@ -103,15 +109,15 @@ describe("tasks", () => {
     const { ctx, project, statuses } = await setup();
     const todo = statuses[0];
 
-    const left = await createTask(ctx, {
-      projectId: project.id,
-      statusId: todo.id,
-      title: "Left",
-    });
     const right = await createTask(ctx, {
       projectId: project.id,
       statusId: todo.id,
       title: "Right",
+    });
+    const left = await createTask(ctx, {
+      projectId: project.id,
+      statusId: todo.id,
+      title: "Left",
     });
 
     let previousBefore = left.id;
@@ -250,7 +256,7 @@ describe("tasks", () => {
 });
 
 describe("createTasks (batch)", () => {
-  it("appends in order after existing tasks", async () => {
+  it("adds the batch on top of existing tasks, in order", async () => {
     const { ctx, project, statuses } = await setup();
     const existing = await createTask(ctx, {
       projectId: project.id,
@@ -263,9 +269,14 @@ describe("createTasks (batch)", () => {
       items: [{ title: "A" }, { title: "B" }, { title: "C" }],
     });
     expect(made.map((t) => t.title)).toEqual(["A", "B", "C"]);
-    expect(made[0].rank).toBeGreaterThan(existing.rank);
+    expect(made[2].rank).toBeLessThan(existing.rank);
     expect(made[1].rank).toBeGreaterThan(made[0].rank);
     expect(made[2].rank).toBeGreaterThan(made[1].rank);
+    const column = await listTasks(ctx, {
+      projectId: project.id,
+      includeCompleted: true,
+    });
+    expect(column.map((t) => t.title)).toEqual(["A", "B", "C", "Existing"]);
   });
 
   it("is all or nothing when an item is invalid", async () => {

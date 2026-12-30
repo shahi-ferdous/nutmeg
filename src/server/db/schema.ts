@@ -335,6 +335,41 @@ export const status = pgTable(
   ],
 );
 
+/**
+ * A board groups a project's tasks, for example one per module of an app.
+ * Boards share the project's statuses as their columns, and every task sits on
+ * exactly one board. A project always has at least one.
+ */
+export const board = pgTable(
+  "board",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").default(0).notNull(),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    index("board_project_id_idx").on(t.projectId, t.sortOrder),
+    index("board_workspace_id_idx").on(t.workspaceId),
+  ],
+);
+
+export type Board = typeof board.$inferSelect;
+
 export const taskType = pgTable(
   "task_type",
   {
@@ -373,6 +408,9 @@ export const task = pgTable(
     statusId: uuid("status_id")
       .notNull()
       .references(() => status.id, { onDelete: "restrict" }),
+    boardId: uuid("board_id")
+      .notNull()
+      .references(() => board.id, { onDelete: "restrict" }),
     assigneeId: text("assignee_id").references(() => user.id, {
       onDelete: "set null",
     }),
@@ -400,6 +438,7 @@ export const task = pgTable(
   (t) => [
     index("task_workspace_id_idx").on(t.workspaceId),
     index("task_board_idx").on(t.projectId, t.statusId, t.rank),
+    index("task_board_id_idx").on(t.boardId),
     index("task_assignee_idx").on(t.assigneeId),
     index("task_deadline_idx").on(t.deadline),
     index("task_completed_idx").on(t.workspaceId, t.completedAt),

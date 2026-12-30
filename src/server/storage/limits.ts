@@ -69,6 +69,106 @@ export const EXTENSION_TO_MIME: Record<string, AllowedImageMime> = {
   gif: "image/gif",
 };
 
+/** Default per-document ceiling (PDF, Office files…); overridable via MAX_FILE_BYTES. */
+export const DEFAULT_MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+/**
+ * How the server recognises a document from its first bytes:
+ * - `pdf`: starts with `%PDF-`
+ * - `zip`: a ZIP container (docx, xlsx, pptx, odt, ods, odp, zip)
+ * - `ole`: the legacy Office container (doc, xls, ppt)
+ * - `rtf`: starts with `{\rtf`
+ * - `text`: plain text, i.e. no NUL bytes (txt, csv, md)
+ */
+export type DocumentSignature = "pdf" | "zip" | "ole" | "rtf" | "text";
+
+/**
+ * Documents that can be attached to a task, by extension. The MIME type is
+ * taken from this table, never from the browser: browsers disagree about
+ * Office and CSV types (and often send none at all).
+ *
+ * HTML, SVG, scripts and executables are deliberately absent. Documents are
+ * always served as downloads, never rendered inline.
+ */
+export const ALLOWED_DOCUMENT_TYPES = {
+  pdf: { mime: "application/pdf", signature: "pdf" },
+  doc: { mime: "application/msword", signature: "ole" },
+  docx: {
+    mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    signature: "zip",
+  },
+  xls: { mime: "application/vnd.ms-excel", signature: "ole" },
+  xlsx: {
+    mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    signature: "zip",
+  },
+  ppt: { mime: "application/vnd.ms-powerpoint", signature: "ole" },
+  pptx: {
+    mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    signature: "zip",
+  },
+  odt: { mime: "application/vnd.oasis.opendocument.text", signature: "zip" },
+  ods: {
+    mime: "application/vnd.oasis.opendocument.spreadsheet",
+    signature: "zip",
+  },
+  odp: {
+    mime: "application/vnd.oasis.opendocument.presentation",
+    signature: "zip",
+  },
+  rtf: { mime: "application/rtf", signature: "rtf" },
+  csv: { mime: "text/csv", signature: "text" },
+  txt: { mime: "text/plain", signature: "text" },
+  md: { mime: "text/markdown", signature: "text" },
+  log: { mime: "text/plain", signature: "text" },
+  zip: { mime: "application/zip", signature: "zip" },
+} as const satisfies Record<
+  string,
+  { mime: string; signature: DocumentSignature }
+>;
+
+export type DocumentExtension = keyof typeof ALLOWED_DOCUMENT_TYPES;
+
+export function isAllowedDocumentExtension(
+  value: string,
+): value is DocumentExtension {
+  return Object.prototype.hasOwnProperty.call(ALLOWED_DOCUMENT_TYPES, value);
+}
+
+/** For `<input type="file" accept>`: every image and document we take. */
+export const ACCEPTED_FILE_INPUT = [
+  ...Object.keys(ALLOWED_IMAGE_TYPES),
+  ...Object.keys(EXTENSION_TO_MIME).map((ext) => `.${ext}`),
+  ...Object.keys(ALLOWED_DOCUMENT_TYPES).map((ext) => `.${ext}`),
+].join(",");
+
+/** A short, human list of the document types, for error messages. */
+export const DOCUMENT_TYPES_LABEL =
+  "PDF, Word, Excel, PowerPoint, OpenDocument, CSV, text or ZIP";
+
+/** Images are shown inline; everything else is offered as a download. */
+export function isInlineImageMime(value: string): boolean {
+  return isAllowedImageMime(value);
+}
+
+/**
+ * A `Content-Disposition` header value that is safe for any filename: an
+ * ASCII fallback plus the RFC 5987 UTF-8 form, with quotes and line breaks
+ * removed so the header can't be split.
+ */
+export function contentDisposition(
+  kind: "inline" | "attachment",
+  filename: string,
+): string {
+  const cleaned = filename.replace(/[\r\n"\\]/g, "").trim() || "file";
+  const fallback = cleaned.replace(/[^\x20-\x7e]/g, "_");
+  const encoded = encodeURIComponent(cleaned).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `${kind}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
 /** How long a browser has to complete a presigned PUT. */
 export const PRESIGN_PUT_TTL_SECONDS = 300;
 
@@ -131,4 +231,44 @@ export function sniffImageMime(bytes: Uint8Array): AllowedImageMime | null {
     return "image/webp";
   }
   return null;
+}
+
+/**
+ * Check a document's leading bytes against the container its extension
+ * implies. This is not a full parse, but it stops a renamed executable or
+ * HTML page from being stored as a "PDF".
+ */
+export function matchesDocumentSignature(
+  bytes: Uint8Array,
+  signature: DocumentSignature,
+): boolean {
+  switch (signature) {
+    case "pdf":
+      return bytes.length >= 5 && ascii(bytes, 0, 5) === "%PDF-";
+    case "zip":
+      // Local file header, or the end-of-central-directory of an empty zip.
+      return (
+        bytes.length >= 4 &&
+        bytes[0] === 0x50 &&
+        bytes[1] === 0x4b &&
+        ((bytes[2] === 0x03 && bytes[3] === 0x04) ||
+          (bytes[2] === 0x05 && bytes[3] === 0x06))
+      );
+    case "ole":
+      return (
+        bytes.length >= 8 &&
+        bytes[0] === 0xd0 &&
+        bytes[1] === 0xcf &&
+        bytes[2] === 0x11 &&
+        bytes[3] === 0xe0 &&
+        bytes[4] === 0xa1 &&
+        bytes[5] === 0xb1 &&
+        bytes[6] === 0x1a &&
+        bytes[7] === 0xe1
+      );
+    case "rtf":
+      return bytes.length >= 5 && ascii(bytes, 0, 5) === "{\\rtf";
+    case "text":
+      return bytes.length > 0 && !bytes.includes(0);
+  }
 }

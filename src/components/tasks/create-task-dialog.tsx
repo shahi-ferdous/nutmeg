@@ -39,6 +39,7 @@ import { createTaskAction } from "@/server/actions/tasks";
 import type { Status, TaskType } from "@/server/db/schema";
 import type { TaskCardData } from "@/server/services/tasks";
 import type { BoardMember } from "@/components/board/board";
+import type { BoardOption } from "@/components/tasks/board-tabs";
 
 const NONE = "__none__";
 
@@ -60,6 +61,10 @@ const RichTextEditor = dynamic(
 type CreateTaskProps = {
   slug: string;
   statuses: Status[];
+  /** The project's boards; a picker is shown when there is more than one. */
+  boards?: BoardOption[];
+  /** The board the task goes on unless someone picks another. */
+  defaultBoardId?: string | null;
   members: BoardMember[];
   taskTypes: TaskType[];
   onOpenChange: (open: boolean) => void;
@@ -138,6 +143,8 @@ export function CreateTaskDialog({
 function CreateTaskForm({
   slug,
   statuses,
+  boards = [],
+  defaultBoardId = null,
   members,
   taskTypes,
   defaultStatusId,
@@ -150,6 +157,9 @@ function CreateTaskForm({
 }) {
   const [title, setTitle] = useState("");
   const [selectedStatus, setSelectedStatus] = useState(defaultStatusId);
+  const [boardId, setBoardId] = useState<string | null>(
+    defaultBoardId ?? boards[0]?.id ?? null,
+  );
   const [taskTypeId, setTaskTypeId] = useState(NONE);
   const [assigneeId, setAssigneeId] = useState(NONE);
   const [deadline, setDeadline] = useState<Date | null>(null);
@@ -183,6 +193,7 @@ function CreateTaskForm({
       slug,
       projectId: status.projectId,
       statusId: status.id,
+      boardId,
       title,
       taskTypeId: taskTypeId === NONE ? null : taskTypeId,
       assigneeId: assigneeId === NONE ? null : assigneeId,
@@ -208,6 +219,7 @@ function CreateTaskForm({
       title: created.title,
       projectId: created.projectId,
       statusId: created.statusId,
+      boardId: created.boardId,
       deadline: created.deadline,
       rank: created.rank,
       taskType: type
@@ -256,6 +268,27 @@ function CreateTaskForm({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
+          {boards.length > 1 ? (
+            <div className="flex flex-col gap-2 sm:col-span-2">
+              <Label>Board</Label>
+              <Select
+                value={boardId ?? undefined}
+                onValueChange={(value) => setBoardId(value)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {boards.map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
+
           <div className="flex flex-col gap-2">
             <Label>Status</Label>
             <Select value={selectedStatus} onValueChange={setSelectedStatus}>

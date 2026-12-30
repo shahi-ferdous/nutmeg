@@ -9,6 +9,7 @@ import { env } from "@/server/env";
 import { UserError } from "@/server/errors";
 import { addComment } from "@/server/services/comments";
 import { listMembers } from "@/server/services/members";
+import { listBoards } from "@/server/services/boards";
 import { listProjects, listStatuses } from "@/server/services/projects";
 import { listTaskTypes } from "@/server/services/task-types";
 import {
@@ -81,6 +82,23 @@ async function resolveProject(ctx: MembershipContext, name: string) {
     throw new UserError("That project has no statuses.");
   return { project: found, statuses };
 }
+
+/** A board of the project by name; undefined (the first board) when not given. */
+async function resolveBoard(
+  ctx: MembershipContext,
+  projectId: string,
+  name: string | undefined,
+): Promise<string | undefined> {
+  if (!name) return undefined;
+  const boards = await listBoards(ctx, projectId);
+  return pick("board", name, boards, (b) => [b.name]).id;
+}
+
+const boardFieldSchema = {
+  type: "string",
+  description:
+    "Board name within the project, e.g. a module; defaults to the first board.",
+};
 
 function parseDue(value: string | null | undefined): Date | null | undefined {
   if (value === undefined) return undefined;
@@ -215,6 +233,7 @@ const TOOLS: Tool[] = [
       return JSON.stringify(
         {
           project: found.name,
+          boards: (await listBoards(ctx, found.id)).map((b) => b.name),
           statuses: statuses.map((s) => s.name),
           taskTypes: types.map((t) => t.name),
           members: members.map((m) => ({ name: m.name, email: m.email })),
@@ -232,21 +251,28 @@ const TOOLS: Tool[] = [
       type: "object",
       properties: {
         project: { type: "string", description: "Project name." },
+        board: boardFieldSchema,
         ...taskFieldSchema,
       },
       required: ["project", "title"],
     },
     async run(call, args) {
       const input = z
-        .object({ project: z.string(), ...taskFields })
+        .object({
+          project: z.string(),
+          board: z.string().optional(),
+          ...taskFields,
+        })
         .parse(args);
       const { project, statuses } = await resolveProject(
         call.ctx,
         input.project,
       );
       const [item] = await buildItems(call, statuses, [input]);
+      const boardId = await resolveBoard(call.ctx, project.id, input.board);
       const created = await createTask(call.ctx, {
         projectId: project.id,
+        boardId,
         statusId: item.statusId ?? statuses[0].id,
         title: item.title,
         description: item.description,
@@ -266,6 +292,7 @@ const TOOLS: Tool[] = [
       type: "object",
       properties: {
         project: { type: "string", description: "Project name." },
+        board: boardFieldSchema,
         default_assignee: {
           type: "string",
           description: "Used for tasks without their own assignee (optional).",
@@ -286,6 +313,7 @@ const TOOLS: Tool[] = [
       const input = z
         .object({
           project: z.string(),
+          board: z.string().optional(),
           default_assignee: z.string().optional(),
           tasks: z.array(z.object(taskFields)).min(1).max(MAX_BATCH),
         })
@@ -300,9 +328,11 @@ const TOOLS: Tool[] = [
         input.tasks,
         input.default_assignee,
       );
+      const boardId = await resolveBoard(call.ctx, project.id, input.board);
       const created = await createTasks(call.ctx, {
         projectId: project.id,
         statusId: statuses[0].id,
+        boardId,
         items,
       });
       await audit(call, "task.create_batch", null, {

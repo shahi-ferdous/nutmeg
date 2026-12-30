@@ -7,6 +7,7 @@ import {
   writeLocalStream,
 } from "@/server/storage/local";
 import type { LocalTokenPayload } from "@/server/storage/r2";
+import { contentDisposition, isInlineImageMime } from "@/server/storage/limits";
 
 /**
  * File transfer for the "this server's disk" storage option.
@@ -91,7 +92,11 @@ export async function GET(
       "Cache-Control": "private, max-age=3600, immutable",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
-      "Content-Disposition": `inline; filename="${(payload.name ?? "file").replace(/["\r\n\\]/g, "")}"`,
+      // Images display in place; documents always download.
+      "Content-Disposition": contentDisposition(
+        isInlineImageMime(payload.type) ? "inline" : "attachment",
+        payload.name ?? "file",
+      ),
     },
   });
 }

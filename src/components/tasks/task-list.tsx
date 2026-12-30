@@ -34,6 +34,7 @@ export function TaskList({
   statuses,
   tasks,
   members,
+  keepOrder = false,
   onOpenTask,
   onUpdated,
 }: {
@@ -41,6 +42,8 @@ export function TaskList({
   statuses: Status[];
   tasks: TaskCardData[];
   members: BoardMember[];
+  /** Within a status, keep the order given (e.g. sorted by date) instead of rank. */
+  keepOrder?: boolean;
   onOpenTask: (taskId: string) => void;
   onUpdated: (patch: Partial<TaskCardData> & { id: string }) => void;
 }) {
@@ -56,9 +59,9 @@ export function TaskList({
           (statusOrder.get(a.statusId) ?? 0) -
           (statusOrder.get(b.statusId) ?? 0);
         if (orderDiff !== 0) return orderDiff;
-        return a.rank - b.rank;
+        return keepOrder ? 0 : a.rank - b.rank;
       }),
-    [tasks, statusOrder],
+    [tasks, statusOrder, keepOrder],
   );
 
   async function patchStatus(task: TaskCardData, statusId: string) {
@@ -68,7 +71,10 @@ export function TaskList({
     if (!result.ok) {
       onUpdated({ id: task.id, statusId: previous });
       toast.error(result.error);
+      return;
     }
+    // A task moved to another status goes to the top of that column.
+    onUpdated({ id: task.id, rank: result.data.rank });
   }
 
   async function patchAssignee(task: TaskCardData, assigneeId: string | null) {

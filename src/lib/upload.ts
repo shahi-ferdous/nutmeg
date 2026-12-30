@@ -6,7 +6,11 @@ import {
   createUploadTicketAction,
 } from "@/server/actions/storage";
 import {
+  DEFAULT_MAX_FILE_BYTES,
   DEFAULT_MAX_IMAGE_BYTES,
+  DOCUMENT_TYPES_LABEL,
+  EXTENSION_TO_MIME,
+  isAllowedDocumentExtension,
   isAllowedImageMime,
 } from "@/server/storage/limits";
 
@@ -27,33 +31,51 @@ async function measureDimensions(
   }
 }
 
+export type UploadedFile = {
+  attachmentId: string;
+  /** Stable same-origin path; the server re-signs it on every request. */
+  url: string;
+  isImage: boolean;
+};
+
+function extensionOf(name: string): string | null {
+  const index = name.lastIndexOf(".");
+  if (index <= 0 || index === name.length - 1) return null;
+  return name.slice(index + 1).toLowerCase();
+}
+
+const MB = 1024 * 1024;
+
 /**
- * Upload an image: validate locally, PUT it straight to R2 with a presigned
- * URL, then confirm so the workspace quota is updated exactly once.
- *
- * Returns the stable same-origin path to embed in a task description. The
- * server mints a fresh presigned URL whenever that path is requested.
+ * Upload any supported file (image or document): validate locally, PUT it
+ * straight to storage with a presigned URL, then confirm so the workspace
+ * quota is updated exactly once.
  */
-export async function uploadImageFile(
+export async function uploadFile(
   slug: string,
   file: File,
   taskId?: string | null,
-): Promise<string | null> {
+): Promise<UploadedFile | null> {
   // Local pre-checks so obvious mistakes never reach the network. The server
   // repeats and owns these checks.
-  if (!isAllowedImageMime(file.type)) {
+  const extension = extensionOf(file.name);
+  const isImage =
+    isAllowedImageMime(file.type) ||
+    (extension !== null && extension in EXTENSION_TO_MIME);
+  if (!isImage && !(extension && isAllowedDocumentExtension(extension))) {
     toast.error(
-      "That file type is not supported. Use a JPEG, PNG, WebP or GIF.",
+      `${file.name || "That file"} can't be attached. Use an image, or a ${DOCUMENT_TYPES_LABEL} file.`,
     );
     return null;
   }
   if (file.size <= 0) {
-    toast.error("That file is empty.");
+    toast.error(`${file.name || "That file"} is empty.`);
     return null;
   }
-  if (file.size > DEFAULT_MAX_IMAGE_BYTES) {
+  const limit = isImage ? DEFAULT_MAX_IMAGE_BYTES : DEFAULT_MAX_FILE_BYTES;
+  if (file.size > limit) {
     toast.error(
-      `Images must be under ${Math.round(DEFAULT_MAX_IMAGE_BYTES / (1024 * 1024))} MB.`,
+      `${isImage ? "Images" : "Files"} must be under ${Math.round(limit / MB)} MB.`,
     );
     return null;
   }
@@ -70,14 +92,15 @@ export async function uploadImageFile(
     return null;
   }
 
-  const { uploadUrl, attachmentId } = ticket.data;
+  const { uploadUrl, attachmentId, contentType } = ticket.data;
 
   let response: Response;
   try {
     response = await fetch(uploadUrl, {
       method: "PUT",
       body: file,
-      headers: { "Content-Type": file.type },
+      // The signed type, which may differ from what the browser guessed.
+      headers: { "Content-Type": contentType },
     });
   } catch {
     toast.error("Could not reach storage. Please try again.");
@@ -89,7 +112,9 @@ export async function uploadImageFile(
     return null;
   }
 
-  const dimensions = await measureDimensions(file);
+  const dimensions = isImage
+    ? await measureDimensions(file)
+    : { width: null, height: null };
 
   const confirmed = await confirmUploadAction({
     slug,
@@ -104,5 +129,28 @@ export async function uploadImageFile(
     return null;
   }
 
-  return `/api/files/${encodeURIComponent(slug)}/${attachmentId}`;
+  return {
+    attachmentId,
+    url: `/api/files/${encodeURIComponent(slug)}/${attachmentId}`,
+    isImage,
+  };
+}
+
+/**
+ * Upload an image for embedding in a description or comment. Returns the
+ * stable same-origin path to embed.
+ */
+export async function uploadImageFile(
+  slug: string,
+  file: File,
+  taskId?: string | null,
+): Promise<string | null> {
+  if (!isAllowedImageMime(file.type)) {
+    toast.error(
+      "That file type is not supported. Use a JPEG, PNG, WebP or GIF.",
+    );
+    return null;
+  }
+  const uploaded = await uploadFile(slug, file, taskId);
+  return uploaded?.url ?? null;
 }

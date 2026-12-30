@@ -10,6 +10,7 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import {
+  board,
   project,
   status,
   task,
@@ -126,7 +127,17 @@ async function main() {
       )
       .returning();
 
-    return { project: created, statuses };
+    const [general] = await db
+      .insert(board)
+      .values({
+        workspaceId: ws.id,
+        projectId: created.id,
+        name: "General",
+        createdBy: account.id,
+      })
+      .returning();
+
+    return { project: created, statuses, board: general };
   }
 
   const website = await makeProject(
@@ -157,6 +168,7 @@ async function main() {
       {
         workspaceId: ws.id,
         projectId: website.project.id,
+        boardId: website.board.id,
         statusId: website.statuses[0].id,
         title: "Audit current analytics setup",
         description: doc(
@@ -171,6 +183,7 @@ async function main() {
       {
         workspaceId: ws.id,
         projectId: website.project.id,
+        boardId: website.board.id,
         statusId: website.statuses[1].id,
         title: "Design the new pricing page",
         description: doc("Three tiers, annual toggle, comparison table."),
@@ -183,6 +196,7 @@ async function main() {
       {
         workspaceId: ws.id,
         projectId: website.project.id,
+        boardId: website.board.id,
         statusId: website.statuses[2].id,
         title: "Fix hero overlap on mobile",
         description: doc("The headline collides with the CTA below 380px."),
@@ -195,6 +209,7 @@ async function main() {
       {
         workspaceId: ws.id,
         projectId: website.project.id,
+        boardId: website.board.id,
         statusId: website.statuses[3].id,
         title: "Set up the deployment pipeline",
         taskTypeId: typeByName.get("Chore"),
@@ -205,6 +220,7 @@ async function main() {
       {
         workspaceId: ws.id,
         projectId: mobile.project.id,
+        boardId: mobile.board.id,
         statusId: mobile.statuses[0].id,
         title: "Draft the onboarding flow",
         taskTypeId: typeByName.get("Feature"),
@@ -215,6 +231,7 @@ async function main() {
       {
         workspaceId: ws.id,
         projectId: mobile.project.id,
+        boardId: mobile.board.id,
         statusId: mobile.statuses[1].id,
         title: "Crash on cold start (Android 14)",
         description: doc(

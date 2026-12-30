@@ -8,7 +8,8 @@ import { getProject, listStatuses } from "@/server/services/projects";
 import { listMembers } from "@/server/services/members";
 import { listTaskTypes } from "@/server/services/task-types";
 import { listTasks } from "@/server/services/tasks";
-import { parseFilter } from "@/lib/task-filters";
+import { listBoards } from "@/server/services/boards";
+import { parseFilter, parseSort } from "@/lib/task-filters";
 
 export async function generateMetadata(
   props: PageProps<"/w/[slug]/p/[projectId]">,
@@ -29,11 +30,12 @@ export default async function ProjectPage(
   const project = await getProject(ctx, projectId);
   if (!project) notFound();
 
-  const [statuses, tasks, members, taskTypes] = await Promise.all([
+  const [statuses, tasks, members, taskTypes, boards] = await Promise.all([
     listStatuses(ctx, projectId),
     listTasks(ctx, { projectId, includeCompleted: true }),
     listMembers(ctx),
     listTaskTypes(ctx),
+    listBoards(ctx, projectId),
   ]);
 
   const view = searchParams.view === "list" ? "list" : "board";
@@ -44,6 +46,12 @@ export default async function ProjectPage(
     )
       ? searchParams.task
       : null;
+  const boardParam =
+    searchParams.board === "all"
+      ? "all"
+      : (boards.find((item) => item.id === searchParams.board)?.id ??
+        boards[0]?.id ??
+        "all");
 
   return (
     <div className="flex h-svh flex-col">
@@ -67,7 +75,13 @@ export default async function ProjectPage(
             // A fresh board (and filter) for each project.
             key={projectId}
             slug={slug}
+            projectId={projectId}
             statuses={statuses}
+            boards={boards.map((item) => ({
+              id: item.id,
+              name: item.name,
+              taskCount: item.taskCount,
+            }))}
             tasks={tasks}
             members={members.map((member) => ({
               userId: member.userId,
@@ -81,6 +95,8 @@ export default async function ProjectPage(
               type: searchParams.type,
               assignee: searchParams.assignee,
             })}
+            initialBoard={boardParam}
+            initialSort={parseSort(searchParams.sort)}
             currentUserId={ctx.user.id}
             isAdmin={ctx.member.role === "admin"}
           />

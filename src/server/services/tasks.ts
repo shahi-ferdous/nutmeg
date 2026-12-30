@@ -19,6 +19,7 @@ import type { Transaction } from "@/server/db";
 import { tenantScope, withTenant } from "@/server/db/tenant";
 import { UserError } from "@/server/errors";
 import { linkEmbeddedAttachments } from "./attachment-links";
+import { assertBoardInProject, defaultBoardId } from "./boards";
 import {
   attachment,
   project,
@@ -37,6 +38,7 @@ export type TaskCardData = {
   title: string;
   projectId: string;
   statusId: string;
+  boardId: string;
   deadline: Date | null;
   rank: number;
   taskType: { id: string; name: string; color: string } | null;
@@ -55,6 +57,7 @@ const taskCardSelection = {
   title: task.title,
   projectId: task.projectId,
   statusId: task.statusId,
+  boardId: task.boardId,
   deadline: task.deadline,
   rank: task.rank,
   taskTypeId: taskType.id,
@@ -74,6 +77,7 @@ type TaskCardRow = {
   title: string;
   projectId: string;
   statusId: string;
+  boardId: string;
   deadline: Date | null;
   rank: number;
   taskTypeId: string | null;
@@ -94,6 +98,7 @@ function toTaskCard(row: TaskCardRow, linkCount = 0): TaskCardData {
     title: row.title,
     projectId: row.projectId,
     statusId: row.statusId,
+    boardId: row.boardId,
     deadline: row.deadline,
     rank: row.rank,
     taskType:
@@ -280,7 +285,11 @@ async function assertProjectInWorkspace(
   if (rows.length === 0) throw new Error("Project not found");
 }
 
-async function nextRankInColumn(
+/**
+ * Rank that puts a task at the top of its column: new tasks (and tasks moved
+ * to another status) show first, so nothing new gets lost at the bottom.
+ */
+async function topRankInColumn(
   tx: Transaction,
   workspaceId: string,
   projectId: string,
@@ -297,14 +306,16 @@ async function nextRankInColumn(
         isNull(task.deletedAt),
       ),
     )
-    .orderBy(desc(task.rank))
+    .orderBy(asc(task.rank))
     .limit(1);
-  return row ? row.rank + RANK_STEP : RANK_STEP;
+  return row ? row.rank - RANK_STEP : RANK_STEP;
 }
 
 export type CreateTaskInput = {
   projectId: string;
   statusId: string;
+  /** Defaults to the project's first board. */
+  boardId?: string | null;
   title: string;
   description?: RichTextDoc | null;
   taskTypeId?: string | null;
@@ -325,7 +336,14 @@ export async function createTask(
       input.statusId,
     );
 
-    const rank = await nextRankInColumn(
+    const boardId = await resolveBoard(
+      tx,
+      ctx,
+      input.projectId,
+      input.boardId ?? null,
+    );
+
+    const rank = await topRankInColumn(
       tx,
       ctx.workspace.id,
       input.projectId,
@@ -338,6 +356,7 @@ export async function createTask(
         workspaceId: ctx.workspace.id,
         projectId: input.projectId,
         statusId: input.statusId,
+        boardId,
         title: input.title,
         description: input.description ?? null,
         taskTypeId: input.taskTypeId ?? null,
@@ -359,6 +378,19 @@ export async function createTask(
   });
 }
 
+async function resolveBoard(
+  tx: Transaction,
+  ctx: MembershipContext,
+  projectId: string,
+  boardId: string | null,
+): Promise<string> {
+  if (boardId) {
+    await assertBoardInProject(tx, ctx.workspace.id, projectId, boardId);
+    return boardId;
+  }
+  return defaultBoardId(tx, ctx.workspace.id, projectId, ctx.user.id);
+}
+
 export const MAX_BATCH_TASKS = 200;
 
 export type BatchTaskItem = {
@@ -373,12 +405,17 @@ export type BatchTaskItem = {
 
 /**
  * Creates many tasks in one project in a single transaction (all or nothing).
- * Ranks continue from the bottom of each column in the order given.
+ * The new tasks go to the top of their columns, keeping the order given.
  * Referenced statuses, task types and assignees are validated once.
  */
 export async function createTasks(
   ctx: MembershipContext,
-  input: { projectId: string; statusId: string; items: BatchTaskItem[] },
+  input: {
+    projectId: string;
+    statusId: string;
+    boardId?: string | null;
+    items: BatchTaskItem[];
+  },
 ): Promise<Task[]> {
   if (input.items.length === 0) return [];
   if (input.items.length > MAX_BATCH_TASKS) {
@@ -428,19 +465,35 @@ export async function createTasks(
       }
     }
 
+    const boardId = await resolveBoard(
+      tx,
+      ctx,
+      input.projectId,
+      input.boardId ?? null,
+    );
+
+    // Stack the batch above what's already in each column, first item on top.
+    const perStatus = new Map<string, number>();
+    for (const item of input.items) {
+      const id = item.statusId ?? input.statusId;
+      perStatus.set(id, (perStatus.get(id) ?? 0) + 1);
+    }
     const nextRank = new Map<string, number>();
+    for (const [id, howMany] of perStatus) {
+      const top = await topRankInColumn(
+        tx,
+        ctx.workspace.id,
+        input.projectId,
+        id,
+      );
+      // `top` is already one step above the current first task.
+      nextRank.set(id, top - (howMany - 1) * RANK_STEP);
+    }
+
     const created: Task[] = [];
     for (const item of input.items) {
       const statusId = item.statusId ?? input.statusId;
-      let rank = nextRank.get(statusId);
-      if (rank === undefined) {
-        rank = await nextRankInColumn(
-          tx,
-          ctx.workspace.id,
-          input.projectId,
-          statusId,
-        );
-      }
+      const rank = nextRank.get(statusId)!;
       nextRank.set(statusId, rank + RANK_STEP);
 
       const [row] = await tx
@@ -449,6 +502,7 @@ export async function createTasks(
           workspaceId: ctx.workspace.id,
           projectId: input.projectId,
           statusId,
+          boardId,
           title: item.title,
           description: item.description ?? null,
           taskTypeId: item.taskTypeId ?? null,
@@ -479,6 +533,8 @@ export type UpdateTaskInput = {
   assigneeId?: string | null;
   deadline?: Date | null;
   statusId?: string;
+  /** Move the task to another board of the same project. */
+  boardId?: string;
 };
 
 export async function updateTask(
@@ -507,12 +563,23 @@ export async function updateTask(
         input.statusId,
       );
       statusId = input.statusId;
-      rank = await nextRankInColumn(
+      rank = await topRankInColumn(
         tx,
         ctx.workspace.id,
         existing.projectId,
         input.statusId,
       );
+    }
+
+    let boardId = existing.boardId;
+    if (input.boardId && input.boardId !== existing.boardId) {
+      await assertBoardInProject(
+        tx,
+        ctx.workspace.id,
+        existing.projectId,
+        input.boardId,
+      );
+      boardId = input.boardId;
     }
 
     const [updated] = await tx
@@ -530,6 +597,7 @@ export async function updateTask(
           : {}),
         ...(input.deadline !== undefined ? { deadline: input.deadline } : {}),
         statusId,
+        boardId,
         rank,
         updatedAt: new Date(),
       })
@@ -684,6 +752,7 @@ export type TaskDetail = {
     contentType: string;
     sizeBytes: number;
     createdAt: Date;
+    uploadedBy: string;
   }[];
   links: {
     id: string;
@@ -736,12 +805,14 @@ export async function getTaskDetail(
         contentType: attachment.contentType,
         sizeBytes: attachment.sizeBytes,
         createdAt: attachment.createdAt,
+        uploadedBy: attachment.uploadedBy,
       })
       .from(attachment)
       .where(
         and(
           eq(attachment.taskId, taskId),
           eq(attachment.workspaceId, ctx.workspace.id),
+          eq(attachment.status, "ready"),
           isNull(attachment.deletedAt),
         ),
       )

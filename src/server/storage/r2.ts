@@ -26,7 +26,11 @@ import {
 } from "./local";
 import { signToken } from "../crypto";
 import { StorageError } from "./errors";
-import { PRESIGN_PUT_TTL_SECONDS } from "./limits";
+import {
+  contentDisposition,
+  isInlineImageMime,
+  PRESIGN_PUT_TTL_SECONDS,
+} from "./limits";
 
 /**
  * The only module that talks to Cloudflare R2.
@@ -188,11 +192,17 @@ export async function generateDownloadUrl(
         // Object keys are UUIDs and never reused, so the browser may cache the
         // bytes indefinitely. Set at read time so no client header is needed.
         ResponseCacheControl: "private, max-age=31536000, immutable",
-        ...(options.filename
-          ? {
-              ResponseContentDisposition: `inline; filename="${options.filename.replace(/"/g, "")}"`,
-            }
+        // Images display in place; documents always download, so nothing
+        // uploaded can be rendered as a page.
+        ...(options.contentType
+          ? { ResponseContentType: options.contentType }
           : {}),
+        ResponseContentDisposition: contentDisposition(
+          options.contentType && isInlineImageMime(options.contentType)
+            ? "inline"
+            : "attachment",
+          options.filename ?? "file",
+        ),
       }),
       { expiresIn: ttl },
     );

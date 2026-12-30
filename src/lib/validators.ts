@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { isEmptyDoc, isRichTextDoc, type RichTextDoc } from "@/lib/richtext";
-import { ALLOWED_IMAGE_TYPES } from "@/server/storage/limits";
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
@@ -56,6 +55,7 @@ export const updateTaskTypeSchema = createTaskTypeSchema.extend({
 export const createTaskSchema = z.object({
   projectId: z.uuid(),
   statusId: z.uuid(),
+  boardId: z.uuid().optional().nullable(),
   title: z.string().trim().min(1, "Title is required").max(200),
   description: z.unknown().optional(),
   taskTypeId: z.uuid().optional().nullable(),
@@ -66,6 +66,7 @@ export const createTaskSchema = z.object({
 export const createTasksBatchSchema = z.object({
   projectId: z.uuid(),
   statusId: z.uuid(),
+  boardId: z.uuid().optional().nullable(),
   items: z
     .array(
       z.object({
@@ -87,9 +88,16 @@ export const updateTaskSchema = z.object({
   description: z.unknown().optional(),
   taskTypeId: z.uuid().optional().nullable(),
   statusId: z.uuid().optional(),
+  boardId: z.uuid().optional(),
   assigneeId: z.string().optional().nullable(),
   deadline: z.coerce.date().optional().nullable(),
 });
+
+export const boardNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Give the board a name.")
+  .max(60, "Keep board names under 60 characters.");
 
 export const moveTaskSchema = z.object({
   taskId: z.uuid(),
@@ -140,19 +148,10 @@ export const updateWorkspaceSchema = z.object({
 
 export const presignUploadSchema = z.object({
   filename: z.string().trim().min(1).max(255),
-  contentType: z
-    .string()
-    .trim()
-    .min(1)
-    .max(120)
-    .refine(
-      (value) =>
-        Object.prototype.hasOwnProperty.call(
-          ALLOWED_IMAGE_TYPES,
-          value.toLowerCase(),
-        ),
-      "That file type is not supported.",
-    ),
+  // What the browser reported. Images must match it; documents are typed by
+  // extension on the server (browsers often send nothing for them), so an
+  // empty value is fine. The storage service has the final say.
+  contentType: z.string().trim().max(255),
   size: z.coerce.number().int().positive(),
 });
 

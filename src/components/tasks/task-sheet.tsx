@@ -6,7 +6,6 @@ import {
   ArrowUpRightIcon,
   Link2Icon,
   Loader2Icon,
-  PaperclipIcon,
   PlusIcon,
   Trash2Icon,
   XIcon,
@@ -44,7 +43,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { formatBytes, formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { uploadImageFile } from "@/lib/upload";
 import type { RichTextDoc } from "@/lib/richtext";
 import {
@@ -59,6 +58,8 @@ import type { Status, TaskType } from "@/server/db/schema";
 import type { TaskDetail } from "@/server/services/tasks";
 import type { BoardMember } from "@/components/board/board";
 import { TaskComments } from "@/components/tasks/task-comments";
+import { TaskAttachments } from "@/components/tasks/task-attachments";
+import type { BoardOption } from "@/components/tasks/board-tabs";
 
 const NONE = "__none__";
 
@@ -74,6 +75,7 @@ export function TaskSheet({
   slug,
   taskId,
   statuses,
+  boards = [],
   members,
   taskTypes,
   currentUserId,
@@ -85,6 +87,8 @@ export function TaskSheet({
   slug: string;
   taskId: string | null;
   statuses: Status[];
+  /** The project's boards; a picker is shown when there is more than one. */
+  boards?: BoardOption[];
   members: BoardMember[];
   taskTypes: TaskType[];
   currentUserId: string;
@@ -94,6 +98,8 @@ export function TaskSheet({
     id: string;
     title?: string;
     statusId?: string;
+    boardId?: string;
+    rank?: number;
     deadline?: Date | null;
     taskType?: { id: string; name: string; color: string } | null;
     assignee?: { id: string; name: string; image: string | null } | null;
@@ -237,8 +243,33 @@ export function TaskSheet({
     });
     if (!result.ok) {
       setDetail(previous);
+      onUpdated({ id: previous.task.id, statusId: previous.task.statusId });
       toast.error(result.error);
+      return;
     }
+    // A task moved to another status goes to the top of that column.
+    onUpdated({ id: result.data.id, rank: result.data.rank });
+  }
+
+  async function patchBoard(boardId: string) {
+    if (!detail || boardId === detail.task.boardId) return;
+    const previous = detail;
+    setDetail({ ...detail, task: { ...detail.task, boardId } });
+    onUpdated({ id: detail.task.id, boardId });
+
+    const result = await updateTaskAction({
+      slug,
+      taskId: detail.task.id,
+      boardId,
+    });
+    if (!result.ok) {
+      setDetail(previous);
+      onUpdated({ id: previous.task.id, boardId: previous.task.boardId });
+      toast.error(result.error);
+      return;
+    }
+    const name = boards.find((item) => item.id === boardId)?.name;
+    toast.success(name ? `Moved to ${name}` : "Moved");
   }
 
   async function patchAssignee(assigneeId: string | null) {
@@ -387,7 +418,9 @@ export function TaskSheet({
     <Sheet open={open} onOpenChange={(next) => !next && handleClose()}>
       <SheetContent
         side="right"
-        className="w-full gap-0 p-0 sm:max-w-xl lg:max-w-2xl"
+        // Full width on phones; roomier on larger screens. The data-side
+        // variants are needed to override the sheet's own defaults.
+        className="gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl data-[side=right]:md:w-[min(48rem,85vw)] data-[side=right]:md:max-w-3xl data-[side=right]:xl:w-[min(64rem,70vw)] data-[side=right]:xl:max-w-5xl"
       >
         {!loaded ? (
           <div className="flex h-full items-center justify-center">
@@ -411,6 +444,23 @@ export function TaskSheet({
                 maxLength={200}
               />
               <div className="flex flex-wrap items-center gap-2">
+                {boards.length > 1 ? (
+                  <Select
+                    value={detail.task.boardId}
+                    onValueChange={patchBoard}
+                  >
+                    <SelectTrigger size="sm" aria-label="Board">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {boards.map((item) => (
+                        <SelectItem key={item.id} value={item.id}>
+                          {item.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : null}
                 <Select
                   value={detail.task.statusId}
                   onValueChange={patchStatus}
@@ -504,6 +554,17 @@ export function TaskSheet({
                   onUploadImage={handleUpload}
                 />
               </section>
+
+              <Separator />
+
+              <TaskAttachments
+                slug={slug}
+                taskId={detail.task.id}
+                attachments={detail.attachments}
+                currentUserId={currentUserId}
+                isAdmin={isAdmin}
+                onChanged={reloadLinks}
+              />
 
               <Separator />
 
@@ -614,34 +675,6 @@ export function TaskSheet({
                     </ul>
                   ) : null}
                 </div>
-              </section>
-
-              <Separator />
-
-              <section className="flex flex-col gap-3">
-                <div className="flex items-center gap-2">
-                  <PaperclipIcon className="size-4 text-muted-foreground" />
-                  <Label className="text-muted-foreground">Attachments</Label>
-                </div>
-                <ul className="flex flex-col gap-1.5">
-                  {detail.attachments.length === 0 ? (
-                    <li className="text-sm text-muted-foreground">
-                      Paste an image into the description, or attach a file.
-                    </li>
-                  ) : null}
-                  {detail.attachments.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex items-center gap-3 rounded-lg bg-muted/50 px-2.5 py-2 text-sm"
-                    >
-                      <PaperclipIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="truncate">{item.filename}</span>
-                      <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                        {formatBytes(item.sizeBytes)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
               </section>
 
               <Separator />
