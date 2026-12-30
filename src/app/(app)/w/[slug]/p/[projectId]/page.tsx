@@ -8,6 +8,7 @@ import { getProject, listStatuses } from "@/server/services/projects";
 import { listMembers } from "@/server/services/members";
 import { listTaskTypes } from "@/server/services/task-types";
 import { listTasks } from "@/server/services/tasks";
+import { parseFilter } from "@/lib/task-filters";
 
 export async function generateMetadata(
   props: PageProps<"/w/[slug]/p/[projectId]">,
@@ -63,6 +64,8 @@ export default async function ProjectPage(
           </div>
         ) : (
           <ProjectView
+            // A fresh board (and filter) for each project.
+            key={projectId}
             slug={slug}
             statuses={statuses}
             tasks={tasks}
@@ -74,6 +77,10 @@ export default async function ProjectPage(
             taskTypes={taskTypes}
             view={view}
             openTaskId={taskParam}
+            initialFilter={parseFilter({
+              type: searchParams.type,
+              assignee: searchParams.assignee,
+            })}
             currentUserId={ctx.user.id}
             isAdmin={ctx.member.role === "admin"}
           />

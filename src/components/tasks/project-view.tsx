@@ -1,15 +1,22 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { LayoutGridIcon, ListIcon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Board, groupTasks, type BoardColumns } from "@/components/board/board";
 import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
+import { TaskFilters } from "@/components/tasks/task-filters";
 import { TaskList } from "@/components/tasks/task-list";
 import { TaskSheet } from "@/components/tasks/task-sheet";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  isFilterActive,
+  matchesFilter,
+  writeFilter,
+  type TaskFilter,
+} from "@/lib/task-filters";
 import { moveTaskAction } from "@/server/actions/tasks";
 import type { Status, TaskType } from "@/server/db/schema";
 import type { TaskCardData } from "@/server/services/tasks";
@@ -25,6 +32,7 @@ export function ProjectView({
   currentUserId,
   isAdmin,
   openTaskId = null,
+  initialFilter,
 }: {
   slug: string;
   statuses: Status[];
@@ -36,6 +44,8 @@ export function ProjectView({
   isAdmin: boolean;
   /** From `?task=`: open this task's panel (search results link here). */
   openTaskId?: string | null;
+  /** From `?type=` and `?assignee=`. */
+  initialFilter: TaskFilter;
 }) {
   const router = useRouter();
   const [columns, setColumns] = useState<BoardColumns>(() =>
@@ -48,6 +58,8 @@ export function ProjectView({
   const [seenOpenTaskId, setSeenOpenTaskId] = useState(openTaskId);
   const [createFor, setCreateFor] = useState<string | null>(null);
   const [currentView, setCurrentView] = useState(view);
+  const [filter, setFilter] = useState<TaskFilter>(initialFilter);
+  const filtering = isFilterActive(filter);
 
   // Reseed the local board when the server sends fresh data. Adjusting state
   // during render is the recommended alternative to syncing it in an effect.
@@ -64,6 +76,50 @@ export function ProjectView({
   }
 
   const allTasks = Object.values(columns).flat();
+
+  // The board and list only see matching tasks. The full set stays in
+  // `columns`, so clearing a filter brings everything back unchanged.
+  const visibleColumns = useMemo(() => {
+    if (!filtering) return columns;
+    const out: BoardColumns = {};
+    for (const [statusId, items] of Object.entries(columns)) {
+      out[statusId] = items.filter((task) => matchesFilter(task, filter));
+    }
+    return out;
+  }, [columns, filter, filtering]);
+  const visibleTasks = useMemo(
+    () => Object.values(visibleColumns).flat(),
+    [visibleColumns],
+  );
+
+  // While dragging, the board hands back its (filtered) columns. Put the
+  // hidden tasks back in so nothing is lost.
+  function handleVisibleColumnsChange(next: BoardColumns) {
+    if (!filtering) {
+      setColumns(next);
+      return;
+    }
+    setColumns((prev) => {
+      const merged: BoardColumns = {};
+      for (const status of statuses) {
+        const hidden = (prev[status.id] ?? []).filter(
+          (task) => !matchesFilter(task, filter),
+        );
+        merged[status.id] = [...(next[status.id] ?? []), ...hidden];
+      }
+      return merged;
+    });
+  }
+
+  function changeFilter(next: TaskFilter) {
+    setFilter(next);
+    const params = new URLSearchParams(window.location.search);
+    writeFilter(params, next);
+    const query = params.toString();
+    router.replace(query ? `?${query}` : window.location.pathname, {
+      scroll: false,
+    });
+  }
 
   function closeTask() {
     setSelectedTaskId(null);
@@ -100,11 +156,15 @@ export function ProjectView({
       toast.error(result.error);
       return;
     }
+    // Sorting by rank also slots the moved task back among any tasks the
+    // filter is hiding.
     setColumns((prev) => ({
       ...prev,
-      [statusId]: (prev[statusId] ?? []).map((task) =>
-        task.id === taskId ? { ...task, rank: result.data.rank } : task,
-      ),
+      [statusId]: (prev[statusId] ?? [])
+        .map((task) =>
+          task.id === taskId ? { ...task, rank: result.data.rank } : task,
+        )
+        .sort((a, b) => a.rank - b.rank),
     }));
   }
 
@@ -114,6 +174,14 @@ export function ProjectView({
       if (existing.some((item) => item.id === task.id)) return prev;
       return { ...prev, [task.statusId]: [...existing, task] };
     });
+    if (filtering && !matchesFilter(task, filter)) {
+      toast.info("The new task is hidden by your filters.", {
+        action: {
+          label: "Clear filters",
+          onClick: () => changeFilter({ types: [], assignees: [] }),
+        },
+      });
+    }
   }
 
   function handleTaskUpdated(patch: Partial<TaskCardData> & { id: string }) {
@@ -159,7 +227,7 @@ export function ProjectView({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-2 border-b border-border/60 px-4 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-4 py-2">
         <Tabs value={currentView} onValueChange={changeView}>
           <TabsList>
             <TabsTrigger value="board">
@@ -172,8 +240,17 @@ export function ProjectView({
             </TabsTrigger>
           </TabsList>
         </Tabs>
-        <span className="text-xs text-muted-foreground">
-          {allTasks.length} task{allTasks.length === 1 ? "" : "s"}
+        <TaskFilters
+          filter={filter}
+          onChange={changeFilter}
+          taskTypes={taskTypes}
+          members={members}
+          currentUserId={currentUserId}
+        />
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {filtering
+            ? `${visibleTasks.length} of ${allTasks.length}`
+            : `${allTasks.length} task${allTasks.length === 1 ? "" : "s"}`}
         </span>
         <Button
           size="sm"
@@ -190,8 +267,8 @@ export function ProjectView({
         {currentView === "board" ? (
           <Board
             statuses={statuses}
-            columns={columns}
-            onColumnsChange={setColumns}
+            columns={visibleColumns}
+            onColumnsChange={handleVisibleColumnsChange}
             onMove={handleMove}
             onOpenTask={setSelectedTaskId}
             onAddTask={setCreateFor}
@@ -201,7 +278,7 @@ export function ProjectView({
           <TaskList
             slug={slug}
             statuses={statuses}
-            tasks={allTasks}
+            tasks={visibleTasks}
             members={members}
             onOpenTask={setSelectedTaskId}
             onUpdated={handleTaskUpdated}

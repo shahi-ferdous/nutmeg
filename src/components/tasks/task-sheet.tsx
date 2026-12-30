@@ -12,6 +12,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { UserAvatar } from "@/components/app/user-avatar";
 import { RichTextEditor } from "@/components/editor/rich-text-editor";
 import { DatePicker } from "@/components/ui-ext/date-picker";
 import {
@@ -25,7 +26,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +44,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { formatBytes, initialsOf } from "@/lib/format";
+import { formatBytes } from "@/lib/format";
 import { uploadImageFile } from "@/lib/upload";
 import type { RichTextDoc } from "@/lib/richtext";
 import {
@@ -631,14 +631,13 @@ export function TaskSheet({
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   {detail.assignee ? (
                     <>
-                      <Avatar className="size-5">
-                        {detail.assignee.image ? (
-                          <AvatarImage src={detail.assignee.image} alt="" />
-                        ) : null}
-                        <AvatarFallback className="text-[10px]">
-                          {initialsOf(detail.assignee.name)}
-                        </AvatarFallback>
-                      </Avatar>
+                      <UserAvatar
+                        userId={detail.assignee.id}
+                        name={detail.assignee.name}
+                        image={detail.assignee.image}
+                        className="size-5"
+                        fallbackClassName="text-[9px]"
+                      />
                       Assigned to {detail.assignee.name}
                     </>
                   ) : (

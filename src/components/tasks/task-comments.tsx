@@ -14,7 +14,7 @@ import {
   RichTextEditor,
   RichTextViewer,
 } from "@/components/editor/rich-text-editor";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/app/user-avatar";
 import { ConfirmAction } from "@/components/ui-ext/confirm-action";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +24,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
-import { initialsOf } from "@/lib/format";
 import { isEmptyDoc, type RichTextDoc } from "@/lib/richtext";
 import { uploadImageFile } from "@/lib/upload";
 import {
@@ -204,14 +203,13 @@ export function TaskComments({
             const editing = editingId === comment.id;
             return (
               <li key={comment.id} className="group flex gap-3">
-                <Avatar className="mt-0.5 size-7 shrink-0">
-                  {comment.author.image ? (
-                    <AvatarImage src={comment.author.image} alt="" />
-                  ) : null}
-                  <AvatarFallback className="text-[10px]">
-                    {initialsOf(comment.author.name)}
-                  </AvatarFallback>
-                </Avatar>
+                <UserAvatar
+                  userId={comment.author.id}
+                  name={comment.author.name}
+                  image={comment.author.image}
+                  className="mt-0.5 size-7 shrink-0"
+                  fallbackClassName="text-[10px]"
+                />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 text-sm">
                     <span className="truncate font-medium">

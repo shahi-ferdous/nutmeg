@@ -127,6 +127,13 @@
       "when": 1798554095442,
       "tag": "0017_task_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798609078204,
+      "tag": "0018_avatar_color",
+      "breakpoints": true
     }
   ]
 }

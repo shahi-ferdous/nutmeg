@@ -14,7 +14,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { useCallback, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { BoardColumn } from "@/components/board/board-column";
 import { TaskCard } from "@/components/board/task-card";
 import type { Status } from "@/server/db/schema";
@@ -66,6 +66,9 @@ export function Board({
   onRevert: () => void;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
+  // dnd-kit numbers its accessibility ids with a global counter, which differs
+  // between the server render and the browser. A stable id avoids the mismatch.
+  const dndId = useId();
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -167,6 +170,7 @@ export function Board({
 
   return (
     <DndContext
+      id={dndId}
       sensors={sensors}
       collisionDetection={closestCorners}
       onDragStart={handleDragStart}

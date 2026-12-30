@@ -7,8 +7,8 @@ import {
   SettingsIcon,
   UserIcon,
 } from "lucide-react";
+import { UserAvatar } from "@/components/app/user-avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,19 +29,11 @@ export function UserMenu({
   settingsHref,
   profileHref,
 }: {
-  user: { name: string; email: string; image: string | null };
+  user: { id: string; name: string; email: string; image: string | null };
   settingsHref: string | null;
   profileHref: string;
 }) {
   const router = useRouter();
-
-  const initials = user.name
-    .split(" ")
-    .map((part) => part[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 
   async function handleSignOut() {
     await authClient.signOut();
@@ -58,12 +50,13 @@ export function UserMenu({
               size="lg"
               className="data-[state=open]:bg-sidebar-accent"
             >
-              <Avatar className="size-8 rounded-lg">
-                {user.image ? <AvatarImage src={user.image} alt="" /> : null}
-                <AvatarFallback className="rounded-lg text-xs">
-                  {initials || "?"}
-                </AvatarFallback>
-              </Avatar>
+              <UserAvatar
+                userId={user.id}
+                name={user.name}
+                image={user.image}
+                className="size-8 rounded-lg after:rounded-lg"
+                fallbackClassName="rounded-lg text-xs"
+              />
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{user.name}</span>
                 <span className="truncate text-xs text-muted-foreground">

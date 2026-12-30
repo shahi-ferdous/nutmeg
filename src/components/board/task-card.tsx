@@ -3,10 +3,10 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { CalendarIcon, Link2Icon } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/app/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { deadlineTone, formatDeadline, initialsOf } from "@/lib/format";
+import { deadlineTone, formatDeadline } from "@/lib/format";
 import type { TaskCardData } from "@/server/services/tasks";
 
 const TONE_CLASS: Record<string, string> = {
@@ -92,14 +92,13 @@ export function TaskCard({
 
       {task.assignee ? (
         <div className="mt-2.5 flex items-center gap-2">
-          <Avatar className="size-5">
-            {task.assignee.image ? (
-              <AvatarImage src={task.assignee.image} alt="" />
-            ) : null}
-            <AvatarFallback className="text-[10px]">
-              {initialsOf(task.assignee.name)}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar
+            userId={task.assignee.id}
+            name={task.assignee.name}
+            image={task.assignee.image}
+            className="size-5"
+            fallbackClassName="text-[9px]"
+          />
           <span className="truncate text-xs text-muted-foreground">
             {task.assignee.name}
           </span>

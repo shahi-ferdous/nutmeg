@@ -9,6 +9,7 @@ export type MemberSummary = {
   name: string;
   email: string;
   image: string | null;
+  avatarColor: number | null;
   role: WorkspaceRole;
   joinedAt: Date;
 };
@@ -23,6 +24,7 @@ export async function listMembers(
         name: user.name,
         email: user.email,
         image: user.image,
+        avatarColor: user.avatarColor,
         role: workspaceMember.role,
         joinedAt: workspaceMember.createdAt,
       })

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { UserAvatar } from "@/components/app/user-avatar";
 import { WorkspaceHeader } from "@/components/app/workspace-header";
 import { TzSync } from "@/components/report/tz-sync";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { requireMembership } from "@/server/auth-guard";
@@ -22,15 +22,6 @@ const RANGE_LABEL: Record<number, string> = {
   14: "14 days",
   30: "30 days",
 };
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-}
 
 function shortDay(day: string) {
   const [, m, d] = day.split("-").map(Number);
@@ -129,14 +120,13 @@ export default async function ReportPage(props: PageProps<"/w/[slug]/report">) {
                   <tr key={r.userId}>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
-                        <Avatar className="size-7">
-                          {r.image ? (
-                            <AvatarImage src={r.image} alt="" />
-                          ) : null}
-                          <AvatarFallback className="text-[10px]">
-                            {initials(r.name)}
-                          </AvatarFallback>
-                        </Avatar>
+                        <UserAvatar
+                          userId={r.userId}
+                          name={r.name}
+                          image={r.image}
+                          className="size-7"
+                          fallbackClassName="text-[10px]"
+                        />
                         <div className="min-w-0">
                           <p className="truncate font-medium">{r.name}</p>
                           <p className="truncate text-xs text-muted-foreground">

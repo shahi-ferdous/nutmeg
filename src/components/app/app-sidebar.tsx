@@ -46,7 +46,7 @@ export function AppSidebar({
   projects: ProjectOption[];
   isAdmin: boolean;
   canCreateWorkspace: boolean;
-  user: { name: string; email: string; image: string | null };
+  user: { id: string; name: string; email: string; image: string | null };
 }) {
   const pathname = usePathname();
 

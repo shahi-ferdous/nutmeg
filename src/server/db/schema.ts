@@ -7,6 +7,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -25,6 +26,13 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
+  /**
+   * Index into the avatar palette (src/lib/avatar-colors.ts). Picked at sign-up
+   * as the least-used colour, so people get distinct colours until the palette
+   * runs out. Null for rows created outside Better Auth: a hash of the id is
+   * used then.
+   */
+  avatarColor: smallint("avatar_color"),
   /** Added by Better Auth's two-factor plugin. */
   twoFactorEnabled: boolean("two_factor_enabled").default(false).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })

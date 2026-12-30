@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/app/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmAction } from "@/components/ui-ext/confirm-action";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { formatDateTime, initialsOf } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import {
   createInviteAction,
   revokeInviteAction,
@@ -376,14 +376,13 @@ export function MembersSettings({
                 key={member.userId}
                 className="flex flex-wrap items-center gap-3 border-b border-border/50 px-3 py-2.5 last:border-b-0"
               >
-                <Avatar className="size-8">
-                  {member.image ? (
-                    <AvatarImage src={member.image} alt="" />
-                  ) : null}
-                  <AvatarFallback className="text-xs">
-                    {initialsOf(member.name)}
-                  </AvatarFallback>
-                </Avatar>
+                <UserAvatar
+                  userId={member.userId}
+                  name={member.name}
+                  image={member.image}
+                  className="size-8"
+                  fallbackClassName="text-xs"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
                     {member.name}

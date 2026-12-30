@@ -2,6 +2,8 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
+import { isNotNull, sql } from "drizzle-orm";
+import { leastUsedColor } from "@/lib/avatar-colors";
 import { db } from "./db";
 import {
   account,
@@ -27,6 +29,22 @@ if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) {
     clientId: env.GITHUB_CLIENT_ID,
     clientSecret: env.GITHUB_CLIENT_SECRET,
   };
+}
+
+/** The palette colour fewest people have, so teammates look different. */
+async function pickAvatarColor(): Promise<number> {
+  try {
+    const rows = await db
+      .select({ color: user.avatarColor, total: sql<number>`count(*)` })
+      .from(user)
+      .where(isNotNull(user.avatarColor))
+      .groupBy(user.avatarColor);
+    return leastUsedColor(
+      new Map(rows.map((row) => [Number(row.color), Number(row.total)])),
+    );
+  } catch {
+    return 0;
+  }
 }
 
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
@@ -71,6 +89,21 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: false,
+  },
+  user: {
+    additionalFields: {
+      // Set by the hook below; never taken from a sign-up form.
+      avatarColor: { type: "number", required: false, input: false },
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        async before(newUser) {
+          return { data: { ...newUser, avatarColor: await pickAvatarColor() } };
+        },
+      },
+    },
   },
   socialProviders,
   session: {
