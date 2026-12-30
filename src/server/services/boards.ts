@@ -167,21 +167,45 @@ export async function createBoard(
   });
 }
 
+/** Whether this person may rename or delete the board: admins and its creator. */
+export function canManageBoard(
+  ctx: Pick<MembershipContext, "user" | "member">,
+  createdBy: string,
+): boolean {
+  return ctx.member.role === "admin" || createdBy === ctx.user.id;
+}
+
+/** Loads a board of this workspace that the caller may rename or delete. */
+async function boardToManage(
+  tx: Transaction,
+  ctx: MembershipContext,
+  boardId: string,
+): Promise<Board> {
+  const [found] = await tx
+    .select()
+    .from(board)
+    .where(and(eq(board.id, boardId), eq(board.workspaceId, ctx.workspace.id)))
+    .limit(1);
+  if (!found) throw new UserError("That board no longer exists.");
+  if (!canManageBoard(ctx, found.createdBy)) {
+    throw new UserError(
+      "Only an admin or the person who created this board can change it.",
+    );
+  }
+  return found;
+}
+
 export async function renameBoard(
   ctx: MembershipContext,
   input: { boardId: string; name: string },
 ): Promise<void> {
-  await withTenant(tenantScope(ctx), (tx) =>
-    tx
+  await withTenant(tenantScope(ctx), async (tx) => {
+    const found = await boardToManage(tx, ctx, input.boardId);
+    await tx
       .update(board)
       .set({ name: input.name, updatedAt: new Date() })
-      .where(
-        and(
-          eq(board.id, input.boardId),
-          eq(board.workspaceId, ctx.workspace.id),
-        ),
-      ),
-  );
+      .where(eq(board.id, found.id));
+  });
 }
 
 /**
@@ -196,17 +220,7 @@ export async function deleteBoard(
     throw new UserError("Choose a different board to move the tasks to.");
   }
   return withTenant(tenantScope(ctx), async (tx) => {
-    const [target] = await tx
-      .select()
-      .from(board)
-      .where(
-        and(
-          eq(board.id, input.boardId),
-          eq(board.workspaceId, ctx.workspace.id),
-        ),
-      )
-      .limit(1);
-    if (!target) throw new UserError("That board no longer exists.");
+    const target = await boardToManage(tx, ctx, input.boardId);
 
     await assertBoardInProject(
       tx,

@@ -18,7 +18,8 @@ import {
   listTasks,
   updateTask,
 } from "@/server/services/tasks";
-import { createUser, seedWorkspace } from "@/test/factories";
+import { addMember, createUser, seedWorkspace } from "@/test/factories";
+import { UserError } from "@/server/errors";
 
 async function setup() {
   const owner = await createUser("Olivia Owner");
@@ -101,6 +102,56 @@ describe("project boards", () => {
     expect(all.some((b) => b.name === "Secret")).toBe(false);
   });
 
+  it("lets any member add a board, and only its creator or an admin change it", async () => {
+    const { ctx, workspace, project } = await setup();
+    const memberFor = async (name: string) => {
+      const person = await createUser(name);
+      const member = await addMember(workspace, person, "member");
+      return {
+        user: {
+          id: person.id,
+          name: person.name,
+          email: person.email,
+          image: null,
+        },
+        workspace,
+        member,
+      };
+    };
+    const maya = await memberFor("Maya Member");
+    const nico = await memberFor("Nico Member");
+    const [general] = await listBoards(ctx, project.id);
+
+    const mine = await createBoard(maya, {
+      projectId: project.id,
+      name: "Maya's module",
+    });
+    expect(mine.createdBy).toBe(maya.user.id);
+
+    // Another member can't rename or delete it, nor the admin's board.
+    await expect(
+      renameBoard(nico, { boardId: mine.id, name: "Hijacked" }),
+    ).rejects.toBeInstanceOf(UserError);
+    await expect(
+      deleteBoard(nico, { boardId: mine.id, moveToBoardId: general.id }),
+    ).rejects.toBeInstanceOf(UserError);
+    await expect(
+      renameBoard(maya, { boardId: general.id, name: "Mine now" }),
+    ).rejects.toBeInstanceOf(UserError);
+
+    // The creator can; so can an admin.
+    await renameBoard(maya, { boardId: mine.id, name: "Login" });
+    await renameBoard(ctx, { boardId: mine.id, name: "Login module" });
+    expect((await listBoards(ctx, project.id)).map((b) => b.name)).toEqual([
+      "General",
+      "Login module",
+    ]);
+    await deleteBoard(maya, { boardId: mine.id, moveToBoardId: general.id });
+    expect((await listBoards(ctx, project.id)).map((b) => b.name)).toEqual([
+      "General",
+    ]);
+  });
+
   it("moves a task between boards of the same project only", async () => {
     const { ctx, project, statuses } = await setup();
     const login = await createBoard(ctx, {
@@ -180,7 +231,9 @@ describe("project boards", () => {
 
     // Another workspace can't see, rename or delete it, or put tasks on it.
     expect(await listBoards(b.ctx, a.project.id)).toEqual([]);
-    await renameBoard(b.ctx, { boardId: secret.id, name: "Hacked" });
+    await expect(
+      renameBoard(b.ctx, { boardId: secret.id, name: "Hacked" }),
+    ).rejects.toBeInstanceOf(UserError);
     expect(
       (await listBoards(a.ctx, a.project.id)).find((x) => x.id === secret.id)
         ?.name,

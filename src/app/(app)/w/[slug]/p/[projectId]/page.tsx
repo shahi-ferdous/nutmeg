@@ -8,7 +8,7 @@ import { getProject, listStatuses } from "@/server/services/projects";
 import { listMembers } from "@/server/services/members";
 import { listTaskTypes } from "@/server/services/task-types";
 import { listTasks } from "@/server/services/tasks";
-import { listBoards } from "@/server/services/boards";
+import { canManageBoard, listBoards } from "@/server/services/boards";
 import { parseFilter, parseSort } from "@/lib/task-filters";
 
 export async function generateMetadata(
@@ -81,6 +81,7 @@ export default async function ProjectPage(
               id: item.id,
               name: item.name,
               taskCount: item.taskCount,
+              canManage: canManageBoard(ctx, item.createdBy),
             }))}
             tasks={tasks}
             members={members.map((member) => ({

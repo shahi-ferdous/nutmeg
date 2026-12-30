@@ -12,8 +12,9 @@ import {
   renameBoard,
 } from "@/server/services/boards";
 
-// Boards are part of a project's structure, so like projects and statuses
-// they are managed by workspace admins.
+// Any member can add a board to a project (projects themselves stay
+// admin-only). A board can be renamed or deleted by an admin or by the person
+// who created it; the service checks that.
 
 export async function createBoardAction(input: {
   slug: string;
@@ -23,7 +24,7 @@ export async function createBoardAction(input: {
   return runAction(async () => {
     const projectId = z.uuid().parse(input.projectId);
     const name = boardNameSchema.parse(input.name);
-    const ctx = await requireMembership(input.slug, "admin");
+    const ctx = await requireMembership(input.slug);
     const created = await createBoard(ctx, { projectId, name });
     revalidatePath(`/w/${input.slug}`, "layout");
     return ok(created);
@@ -38,7 +39,7 @@ export async function renameBoardAction(input: {
   return runAction(async () => {
     const boardId = z.uuid().parse(input.boardId);
     const name = boardNameSchema.parse(input.name);
-    const ctx = await requireMembership(input.slug, "admin");
+    const ctx = await requireMembership(input.slug);
     await renameBoard(ctx, { boardId, name });
     revalidatePath(`/w/${input.slug}`, "layout");
     return ok();
@@ -53,7 +54,7 @@ export async function deleteBoardAction(input: {
   return runAction(async () => {
     const boardId = z.uuid().parse(input.boardId);
     const moveToBoardId = z.uuid().parse(input.moveToBoardId);
-    const ctx = await requireMembership(input.slug, "admin");
+    const ctx = await requireMembership(input.slug);
     const result = await deleteBoard(ctx, { boardId, moveToBoardId });
     revalidatePath(`/w/${input.slug}`, "layout");
     return ok(result);

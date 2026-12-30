@@ -41,7 +41,13 @@ import {
   renameBoardAction,
 } from "@/server/actions/boards";
 
-export type BoardOption = { id: string; name: string; taskCount: number };
+export type BoardOption = {
+  id: string;
+  name: string;
+  taskCount: number;
+  /** Admins, and whoever created the board, may rename or delete it. */
+  canManage?: boolean;
+};
 
 /** `"all"` shows every board of the project at once. */
 export type BoardSelection = string | "all";
@@ -59,7 +65,6 @@ export function BoardTabs({
   selected,
   counts,
   onSelect,
-  isAdmin,
 }: {
   slug: string;
   projectId: string;
@@ -68,7 +73,6 @@ export function BoardTabs({
   /** Live task counts per board (updates as tasks are added or moved). */
   counts: Record<string, number>;
   onSelect: (next: BoardSelection) => void;
-  isAdmin: boolean;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState<Editing>(null);
@@ -77,8 +81,7 @@ export function BoardTabs({
   const [pending, setPending] = useState(false);
 
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
-  const showTabs = boards.length > 1 || isAdmin;
-  if (!showTabs) return null;
+  // Every member can add a board, so the strip is always shown to offer it.
 
   function open(next: Editing) {
     setEditing(next);
@@ -156,7 +159,7 @@ export function BoardTabs({
           <span className="max-w-48 truncate">{label}</span>
           <span className="text-xs tabular-nums opacity-70">{count}</span>
         </button>
-        {board && isAdmin ? (
+        {board?.canManage ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -200,17 +203,15 @@ export function BoardTabs({
           tab(board.id, board.name, counts[board.id] ?? 0, board),
         )}
         {boards.length > 1 ? tab("all", "All boards", total) : null}
-        {isAdmin ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0 text-muted-foreground"
-            onClick={() => open({ mode: "create" })}
-          >
-            <PlusIcon />
-            New board
-          </Button>
-        ) : null}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="shrink-0 text-muted-foreground"
+          onClick={() => open({ mode: "create" })}
+        >
+          <PlusIcon />
+          New board
+        </Button>
       </div>
 
       <Dialog

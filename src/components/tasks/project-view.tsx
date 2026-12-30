@@ -343,7 +343,6 @@ export function ProjectView({
         selected={boardId}
         counts={boardCounts}
         onSelect={changeBoard}
-        isAdmin={isAdmin}
       />
 
       <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-4 py-2">
