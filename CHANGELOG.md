@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 - **Filter the board and list by type and assignee.** Pick one or more types (Bug, Feature, Task, Chore, or *No type*) and one or more people (or *Unassigned*); the board shows only matching tasks with an "N of M" count. Filters are kept in the address, so a reload or a shared link shows the same view. Dragging still works while filtered.
 - **Coloured avatars**: initials now sit on one of 16 colours instead of the same grey for everyone. New accounts get the colour fewest people have, so a team gets distinct colours; existing accounts are given distinct colours by the update. A person's colour is the same everywhere and doesn't change if they're renamed.
