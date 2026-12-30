@@ -3,6 +3,7 @@ import { CommandPalette } from "@/components/app/command-palette";
 import { AvatarColorProvider } from "@/components/app/user-avatar";
 import { listMembers } from "@/server/services/members";
 import { requireMembership } from "@/server/auth-guard";
+import { listWorkspaceBoards } from "@/server/services/boards";
 import { listProjects } from "@/server/services/projects";
 import {
   canCreateWorkspaceFrom,
@@ -14,10 +15,11 @@ export default async function WorkspaceLayout(props: LayoutProps<"/w/[slug]">) {
   const { slug } = await props.params;
   const ctx = await requireMembership(slug);
 
-  const [workspaces, projects, members] = await Promise.all([
+  const [workspaces, projects, members, boards] = await Promise.all([
     listWorkspacesForUser(ctx.user.id),
     listProjects(ctx),
     listMembers(ctx),
+    listWorkspaceBoards(ctx),
   ]);
   const avatarColors = Object.fromEntries(
     members.map((m) => [m.userId, m.avatarColor]),
@@ -37,7 +39,13 @@ export default async function WorkspaceLayout(props: LayoutProps<"/w/[slug]">) {
             name: w.name,
             slug: w.slug,
           }))}
-          projects={projects.map((p) => ({ id: p.id, name: p.name }))}
+          projects={projects.map((p) => ({
+            id: p.id,
+            name: p.name,
+            boards: boards
+              .filter((b) => b.projectId === p.id)
+              .map((b) => ({ id: b.id, name: b.name })),
+          }))}
           isAdmin={ctx.member.role === "admin"}
           canCreateWorkspace={canCreateWorkspaceFrom(workspaces)}
           user={{

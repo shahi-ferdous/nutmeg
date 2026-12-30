@@ -83,6 +83,7 @@ export function ImportWizard({
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [mapping, setMapping] = useState<ColumnMapping | null>(null);
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+  const [boardId, setBoardId] = useState(projects[0]?.boards[0]?.id ?? "");
   const [assigneeId, setAssigneeId] = useState("");
   const [skipBad, setSkipBad] = useState(true);
   const [progress, setProgress] = useState(0);
@@ -93,6 +94,8 @@ export function ImportWizard({
   } | null>(null);
 
   const project = projects.find((p) => p.id === projectId) ?? projects[0];
+  const board =
+    project?.boards.find((b) => b.id === boardId) ?? project?.boards[0];
 
   const preview = useMemo(() => {
     if (!parsed || !mapping || !project) return [];
@@ -143,6 +146,7 @@ export function ImportWizard({
         slug,
         projectId: project.id,
         statusId: project.statuses[0].id,
+        boardId: board?.id ?? null,
         items: chunk.map((r) => ({
           title: r.item!.title,
           description: r.item!.description,
@@ -273,12 +277,34 @@ export function ImportWizard({
               Project
               <select
                 className={SELECT}
-                value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
+                value={project?.id ?? ""}
+                onChange={(e) => {
+                  setProjectId(e.target.value);
+                  setBoardId(
+                    projects.find((p) => p.id === e.target.value)?.boards[0]
+                      ?.id ?? "",
+                  );
+                }}
               >
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs text-muted-foreground">
+              Board
+              <select
+                aria-label="Board"
+                className={SELECT}
+                value={board?.id ?? ""}
+                onChange={(e) => setBoardId(e.target.value)}
+                disabled={!project || project.boards.length === 0}
+              >
+                {(project?.boards ?? []).map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
                   </option>
                 ))}
               </select>
@@ -394,6 +420,7 @@ export function ImportWizard({
                 <CheckCircle2Icon className="size-5 text-emerald-600" />
                 Imported {result.created}{" "}
                 {result.created === 1 ? "task" : "tasks"} into {project?.name}
+                {board ? ` › ${board.name}` : ""}
               </div>
               {result.failed.rows.length ? (
                 <div className="flex flex-col items-start gap-2 text-sm">
@@ -422,7 +449,11 @@ export function ImportWizard({
               ) : null}
               <div className="flex gap-2">
                 <Button asChild>
-                  <Link href={`/w/${slug}/p/${project?.id}`}>Open project</Link>
+                  <Link
+                    href={`/w/${slug}/p/${project?.id}${board ? `?board=${board.id}` : ""}`}
+                  >
+                    {board ? "Open board" : "Open project"}
+                  </Link>
                 </Button>
                 <Button
                   variant="outline"

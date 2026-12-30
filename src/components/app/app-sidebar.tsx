@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import {
   BarChart3Icon,
   CalendarClockIcon,
+  ChevronRightIcon,
   FolderIcon,
   FileSpreadsheetIcon,
   HeartIcon,
@@ -23,15 +25,66 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
 
 const SUPPORT_URL = "https://ferdoused.gumroad.com/coffee";
 
 type WorkspaceOption = { id: string; name: string; slug: string };
-type ProjectOption = { id: string; name: string };
+type BoardLink = { id: string; name: string };
+type ProjectOption = { id: string; name: string; boards: BoardLink[] };
+
+/**
+ * A project's boards, under its row. Only drawn when there is more than one:
+ * a lone board is the project itself. Reads `?board=` to mark the open one;
+ * the project page shows its first board when the parameter is absent.
+ */
+function ProjectBoards({
+  href,
+  boards,
+  onProject,
+  current,
+}: {
+  href: string;
+  boards: BoardLink[];
+  onProject: boolean;
+  current: string | null;
+}) {
+  return (
+    <SidebarMenuSub>
+      {boards.map((board, index) => {
+        const active =
+          onProject &&
+          (current === board.id ||
+            (index === 0 &&
+              (current === null || !boards.some((b) => b.id === current))));
+        return (
+          <SidebarMenuSubItem key={board.id}>
+            <SidebarMenuSubButton asChild size="sm" isActive={active}>
+              <Link href={`${href}?board=${board.id}`}>
+                <span>{board.name}</span>
+              </Link>
+            </SidebarMenuSubButton>
+          </SidebarMenuSubItem>
+        );
+      })}
+    </SidebarMenuSub>
+  );
+}
+
+function ProjectBoardsWithParams(
+  props: Omit<React.ComponentProps<typeof ProjectBoards>, "current">,
+) {
+  const current = useSearchParams().get("board");
+  return <ProjectBoards {...props} current={current} />;
+}
 
 export function AppSidebar({
   workspace,
@@ -49,6 +102,30 @@ export function AppSidebar({
   user: { id: string; name: string; email: string; image: string | null };
 }) {
   const pathname = usePathname();
+  const collapsedKey = `nutmeg:sidebar:collapsed:${workspace.slug}`;
+  // Projects whose board list is folded away; remembered per workspace.
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  useEffect(() => {
+    // Deferred: localStorage is unavailable during the server render.
+    queueMicrotask(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(collapsedKey) ?? "[]");
+        if (Array.isArray(saved)) setCollapsed(saved.map(String));
+      } catch {
+        // ignore a corrupt value
+      }
+    });
+  }, [collapsedKey]);
+
+  function toggleProject(projectId: string) {
+    setCollapsed((prev) => {
+      const next = prev.includes(projectId)
+        ? prev.filter((id) => id !== projectId)
+        : [...prev, projectId];
+      localStorage.setItem(collapsedKey, JSON.stringify(next));
+      return next;
+    });
+  }
 
   return (
     <>
@@ -123,11 +200,17 @@ export function AppSidebar({
             <SidebarMenu>
               {projects.map((project) => {
                 const href = `/w/${workspace.slug}/p/${project.id}`;
+                const onProject =
+                  pathname === href || pathname.startsWith(`${href}/`);
+                const hasBoards = project.boards.length > 1;
+                const open = hasBoards && !collapsed.includes(project.id);
                 return (
                   <SidebarMenuItem key={project.id}>
                     <SidebarMenuButton
                       asChild
-                      isActive={pathname.startsWith(href)}
+                      // With its boards showing, the open board is marked
+                      // instead of the project.
+                      isActive={onProject && !open}
                       tooltip={project.name}
                     >
                       <Link href={href}>
@@ -135,6 +218,44 @@ export function AppSidebar({
                         <span>{project.name}</span>
                       </Link>
                     </SidebarMenuButton>
+                    {hasBoards ? (
+                      <>
+                        <SidebarMenuAction
+                          aria-label={
+                            open
+                              ? `Hide ${project.name} boards`
+                              : `Show ${project.name} boards`
+                          }
+                          aria-expanded={open}
+                          onClick={() => toggleProject(project.id)}
+                        >
+                          <ChevronRightIcon
+                            className={cn(
+                              "transition-transform",
+                              open && "rotate-90",
+                            )}
+                          />
+                        </SidebarMenuAction>
+                        {open ? (
+                          <Suspense
+                            fallback={
+                              <ProjectBoards
+                                href={href}
+                                boards={project.boards}
+                                onProject={false}
+                                current={null}
+                              />
+                            }
+                          >
+                            <ProjectBoardsWithParams
+                              href={href}
+                              boards={project.boards}
+                              onProject={onProject}
+                            />
+                          </Suspense>
+                        ) : null}
+                      </>
+                    ) : null}
                   </SidebarMenuItem>
                 );
               })}

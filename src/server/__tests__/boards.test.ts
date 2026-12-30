@@ -9,6 +9,7 @@ import {
   createBoard,
   deleteBoard,
   listBoards,
+  listWorkspaceBoards,
   renameBoard,
 } from "@/server/services/boards";
 import {
@@ -75,6 +76,29 @@ describe("project boards", () => {
       includeCompleted: true,
     });
     expect(cards.find((c) => c.id === onLogin.id)?.boardId).toBe(login.id);
+  });
+
+  it("lists every board of the workspace in project order, and no others", async () => {
+    const { ctx, project } = await setup();
+    const login = await createBoard(ctx, {
+      projectId: project.id,
+      name: "Login module",
+    });
+    const other = await createProject(ctx, { name: "Website" });
+
+    const owner = await createUser("Elsewhere Owner");
+    const elsewhere = await seedWorkspace(owner, "Elsewhere");
+    const [foreign] = await listProjects(elsewhere.ctx);
+    await createBoard(elsewhere.ctx, { projectId: foreign.id, name: "Secret" });
+
+    const all = await listWorkspaceBoards(ctx);
+    const forProject = all.filter((b) => b.projectId === project.id);
+    expect(forProject.map((b) => b.name)).toEqual(["General", "Login module"]);
+    expect(forProject[1].id).toBe(login.id);
+    expect(
+      all.filter((b) => b.projectId === other.id).map((b) => b.name),
+    ).toEqual(["General"]);
+    expect(all.some((b) => b.name === "Secret")).toBe(false);
   });
 
   it("moves a task between boards of the same project only", async () => {

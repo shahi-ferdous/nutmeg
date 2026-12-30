@@ -46,6 +46,28 @@ export async function listBoards(
   });
 }
 
+export type WorkspaceBoard = { id: string; projectId: string; name: string };
+
+/**
+ * Every board in the workspace, grouped by project in display order: for the
+ * sidebar and the screens that ask where new tasks should go.
+ */
+export async function listWorkspaceBoards(
+  ctx: MembershipContext,
+): Promise<WorkspaceBoard[]> {
+  return withTenant(tenantScope(ctx), (tx) =>
+    tx
+      .select({ id: board.id, projectId: board.projectId, name: board.name })
+      .from(board)
+      .where(eq(board.workspaceId, ctx.workspace.id))
+      .orderBy(
+        asc(board.projectId),
+        asc(board.sortOrder),
+        asc(board.createdAt),
+      ),
+  );
+}
+
 /**
  * The board a task lands on when none is named: the project's first board.
  * Creates "General" if a project somehow has none, so a task can always be

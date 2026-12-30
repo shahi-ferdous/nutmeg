@@ -111,6 +111,14 @@ export function ProjectView({
   const [selectedBoard, setSelectedBoard] =
     useState<BoardSelection>(initialBoard);
   const [sort, setSort] = useState<TaskSort>(initialSort);
+  const [seenInitialBoard, setSeenInitialBoard] = useState(initialBoard);
+
+  // A board picked in the sidebar while this project is open arrives as a new
+  // `?board=`. Adjusting state during render, as with `?task=` below.
+  if (seenInitialBoard !== initialBoard) {
+    setSeenInitialBoard(initialBoard);
+    setSelectedBoard(initialBoard);
+  }
 
   // A board that was deleted (or a stale link) falls back to the first one.
   const boardId: BoardSelection =

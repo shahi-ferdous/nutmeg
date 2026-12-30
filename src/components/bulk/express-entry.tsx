@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowRightIcon,
   CheckCircle2Icon,
   ImagePlusIcon,
   Loader2Icon,
@@ -35,7 +36,12 @@ export function ExpressEntry({
   taskTypes,
 }: { slug: string } & BulkData) {
   const storageKey = `nutmeg:capture:${slug}`;
+  // First the person says where the tasks go, then they write them. The
+  // destination step always comes first, so nobody types into the wrong
+  // project or board without noticing.
+  const [stage, setStage] = useState<"destination" | "entry">("destination");
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+  const [boardId, setBoardId] = useState(projects[0]?.boards[0]?.id ?? "");
   const [assigneeId, setAssigneeId] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [text, setText] = useState("");
@@ -55,6 +61,13 @@ export function ExpressEntry({
   }, []);
 
   const project = projects.find((p) => p.id === projectId) ?? projects[0];
+  const board =
+    project?.boards.find((b) => b.id === boardId) ?? project?.boards[0];
+
+  function chooseProject(id: string) {
+    setProjectId(id);
+    setBoardId(projects.find((p) => p.id === id)?.boards[0]?.id ?? "");
+  }
 
   // Restore the draft so a refresh or crash loses nothing.
   useEffect(() => {
@@ -65,11 +78,18 @@ export function ExpressEntry({
         if (raw) {
           const d = JSON.parse(raw) as {
             projectId?: string;
+            boardId?: string;
             assigneeId?: string;
             entries?: Entry[];
           };
-          if (d.projectId && projects.some((p) => p.id === d.projectId)) {
-            setProjectId(d.projectId);
+          const saved = projects.find((p) => p.id === d.projectId);
+          if (saved) {
+            setProjectId(saved.id);
+            setBoardId(
+              saved.boards.find((b) => b.id === d.boardId)?.id ??
+                saved.boards[0]?.id ??
+                "",
+            );
           }
           if (d.assigneeId) setAssigneeId(d.assigneeId);
           if (Array.isArray(d.entries)) setEntries(d.entries);
@@ -85,9 +105,9 @@ export function ExpressEntry({
     if (!loaded) return;
     localStorage.setItem(
       storageKey,
-      JSON.stringify({ projectId, assigneeId, entries }),
+      JSON.stringify({ projectId, boardId, assigneeId, entries }),
     );
-  }, [loaded, storageKey, projectId, assigneeId, entries]);
+  }, [loaded, storageKey, projectId, boardId, assigneeId, entries]);
 
   const parseContext = useMemo(
     () => ({ members, taskTypes }),
@@ -173,6 +193,7 @@ export function ExpressEntry({
       slug,
       projectId: project.id,
       statusId: project.statuses[0].id,
+      boardId: board?.id ?? null,
       items,
     });
     setCreating(false);
@@ -193,13 +214,18 @@ export function ExpressEntry({
     );
   }
 
+  const destinationName = board
+    ? `${project?.name} › ${board.name}`
+    : (project?.name ?? "");
+  const projectHref = `/w/${slug}/p/${project?.id}${board ? `?board=${board.id}` : ""}`;
+
   if (created) {
     return (
       <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
         <div className="flex items-center gap-2 font-medium">
           <CheckCircle2Icon className="size-5 text-emerald-600" />
           Created {created.length} {created.length === 1 ? "task" : "tasks"} in{" "}
-          {project?.name}
+          {destinationName}
         </div>
         <ul className="flex flex-col gap-1 text-sm">
           {created.map((t) => (
@@ -215,7 +241,9 @@ export function ExpressEntry({
         </ul>
         <div className="flex gap-2">
           <Button asChild>
-            <Link href={`/w/${slug}/p/${project?.id}`}>Open project</Link>
+            <Link href={projectHref}>
+              {board ? "Open board" : "Open project"}
+            </Link>
           </Button>
           <Button variant="outline" onClick={() => setCreated(null)}>
             Add more
@@ -225,23 +253,109 @@ export function ExpressEntry({
     );
   }
 
+  if (stage === "destination") {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col gap-5 p-4 sm:p-6">
+        <div className="flex flex-col gap-1">
+          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            Step 1 of 2
+          </p>
+          <h2 className="text-lg font-semibold">
+            Where should these tasks go?
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Every task you add next is created here. You can change it later
+            from the top of the page.
+          </p>
+        </div>
+        <form
+          className="flex flex-col gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setStage("entry");
+          }}
+        >
+          <label className="grid gap-1.5 text-sm font-medium">
+            Project
+            <select
+              id="express-project"
+              className={`${SELECT} h-10 w-full font-normal`}
+              value={project?.id ?? ""}
+              onChange={(e) => chooseProject(e.target.value)}
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Board
+            <select
+              id="express-board"
+              className={`${SELECT} h-10 w-full font-normal`}
+              value={board?.id ?? ""}
+              onChange={(e) => setBoardId(e.target.value)}
+              disabled={!project || project.boards.length === 0}
+            >
+              {(project?.boards ?? []).map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+            New tasks go to the top of{" "}
+            <span className="font-medium text-foreground">
+              {project?.statuses[0].name}
+            </span>{" "}
+            on{" "}
+            <span className="font-medium text-foreground">
+              {destinationName}
+            </span>
+            .
+          </p>
+          {entries.length > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              You have {entries.length} queued{" "}
+              {entries.length === 1 ? "task" : "tasks"} from before. They will
+              go here too.
+            </p>
+          ) : null}
+          <Button type="submit" className="self-end">
+            Continue <ArrowRightIcon />
+          </Button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-muted/60 px-3 py-2 text-sm">
+        <span className="text-muted-foreground">Adding to</span>
+        <span
+          className="min-w-0 truncate font-medium"
+          data-testid="express-destination"
+        >
+          {destinationName}
+        </span>
+        <span className="text-muted-foreground">
+          · {project?.statuses[0].name}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ml-auto"
+          onClick={() => setStage("destination")}
+        >
+          Change
+        </Button>
+      </div>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          Project
-          <select
-            className={SELECT}
-            value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
-          >
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
         <label className="grid gap-1 text-xs text-muted-foreground">
           Default assignee
           <select
@@ -258,8 +372,7 @@ export function ExpressEntry({
           </select>
         </label>
         <p className="pb-2 text-xs text-muted-foreground">
-          Tasks land in “{project?.statuses[0].name}”. Tip: start with “Bug:”,
-          add @name or “due fri”.
+          Tip: start with “Bug:”, add @name or “due fri”.
         </p>
       </div>
 
