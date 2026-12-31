@@ -7,7 +7,7 @@ import {
 } from "@dnd-kit/sortable";
 import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { TaskCard } from "@/components/board/task-card";
+import { TaskCard, type TaskSelection } from "@/components/board/task-card";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/server/db/schema";
 import type { TaskCardData } from "@/server/services/tasks";
@@ -18,12 +18,14 @@ export function BoardColumn({
   onOpenTask,
   onAddTask,
   canManage,
+  selection,
 }: {
   status: Status;
   tasks: TaskCardData[];
   onOpenTask: (taskId: string) => void;
   onAddTask: (statusId: string) => void;
   canManage: boolean;
+  selection?: TaskSelection;
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: status.id,
@@ -66,7 +68,12 @@ export function BoardColumn({
           strategy={verticalListSortingStrategy}
         >
           {tasks.map((task) => (
-            <TaskCard key={task.id} task={task} onOpen={onOpenTask} />
+            <TaskCard
+              key={task.id}
+              task={task}
+              onOpen={onOpenTask}
+              selection={selection}
+            />
           ))}
         </SortableContext>
         {tasks.length === 0 ? (

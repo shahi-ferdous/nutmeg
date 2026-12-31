@@ -18,6 +18,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { UserAvatar } from "@/components/app/user-avatar";
+import type { TaskSelection } from "@/components/board/task-card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui-ext/date-picker";
 import { deadlineTone, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -37,6 +39,8 @@ export function TaskList({
   keepOrder = false,
   onOpenTask,
   onUpdated,
+  selection,
+  onSelectAll,
 }: {
   slug: string;
   statuses: Status[];
@@ -46,7 +50,15 @@ export function TaskList({
   keepOrder?: boolean;
   onOpenTask: (taskId: string) => void;
   onUpdated: (patch: Partial<TaskCardData> & { id: string }) => void;
+  /** Set while picking tasks for a bulk action: adds a checkbox column. */
+  selection?: TaskSelection;
+  /** Tick (true) or clear (false) every task in the list. */
+  onSelectAll?: (checked: boolean) => void;
 }) {
+  const selecting = selection !== undefined;
+  const tickedCount = selecting
+    ? tasks.filter((task) => selection.selected.has(task.id)).length
+    : 0;
   const statusOrder = useMemo(
     () => new Map(statuses.map((status, index) => [status.id, index])),
     [statuses],
@@ -116,6 +128,21 @@ export function TaskList({
       <Table>
         <TableHeader className="sticky top-0 z-10 bg-background">
           <TableRow>
+            {selecting ? (
+              <TableHead className="w-10">
+                <Checkbox
+                  aria-label="Select all tasks"
+                  checked={
+                    tickedCount === 0
+                      ? false
+                      : tickedCount === tasks.length
+                        ? true
+                        : "indeterminate"
+                  }
+                  onCheckedChange={(value) => onSelectAll?.(value === true)}
+                />
+              </TableHead>
+            ) : null}
             <TableHead className="min-w-64">Task</TableHead>
             <TableHead className="w-40">Status</TableHead>
             <TableHead className="w-44">Assignee</TableHead>
@@ -128,7 +155,7 @@ export function TaskList({
           {ordered.length === 0 ? (
             <TableRow>
               <TableCell
-                colSpan={6}
+                colSpan={selecting ? 7 : 6}
                 className="h-24 text-center text-muted-foreground"
               >
                 No tasks yet.
@@ -138,11 +165,30 @@ export function TaskList({
           {ordered.map((task) => {
             const tone = deadlineTone(task.deadline);
             return (
-              <TableRow key={task.id} className="group">
+              <TableRow
+                key={task.id}
+                className="group"
+                data-state={
+                  selection?.selected.has(task.id) ? "selected" : undefined
+                }
+              >
+                {selecting ? (
+                  <TableCell>
+                    <Checkbox
+                      aria-label={`Select ${task.title}`}
+                      checked={selection.selected.has(task.id)}
+                      onCheckedChange={() => selection.toggle(task.id)}
+                    />
+                  </TableCell>
+                ) : null}
                 <TableCell>
                   <button
                     type="button"
-                    onClick={() => onOpenTask(task.id)}
+                    onClick={() =>
+                      selecting
+                        ? selection.toggle(task.id)
+                        : onOpenTask(task.id)
+                    }
                     className="line-clamp-1 text-left font-medium hover:underline"
                   >
                     {task.title}

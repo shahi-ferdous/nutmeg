@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import type { RichTextDoc } from "@/lib/richtext";
 import { isRichTextDoc } from "@/lib/richtext";
 import { fail, ok, runAction, type ActionResult } from "@/lib/result";
@@ -21,8 +22,11 @@ import {
   createTaskLink,
   deleteTask,
   deleteTaskLink,
+  deleteTasks,
   getTaskDetail,
+  MAX_BULK_TASKS,
   moveTask,
+  moveTasksToBoard,
   searchTasks,
   updateTask,
   type TaskDetail,
@@ -123,6 +127,39 @@ export async function deleteTaskAction(input: {
     await deleteTask(ctx, input.taskId);
     revalidatePath(`/w/${input.slug}`, "layout");
     return ok();
+  });
+}
+
+const bulkTaskIdsSchema = z
+  .array(z.uuid())
+  .min(1, "Pick at least one task.")
+  .max(MAX_BULK_TASKS, `Pick at most ${MAX_BULK_TASKS} tasks at a time.`);
+
+export async function moveTasksToBoardAction(input: {
+  slug: string;
+  taskIds: string[];
+  boardId: string;
+}): Promise<ActionResult<{ moved: number }>> {
+  return runAction(async () => {
+    const taskIds = bulkTaskIdsSchema.parse(input.taskIds);
+    const boardId = z.uuid().parse(input.boardId);
+    const ctx = await requireMembership(input.slug);
+    const result = await moveTasksToBoard(ctx, { taskIds, boardId });
+    revalidatePath(`/w/${input.slug}`, "layout");
+    return ok(result);
+  });
+}
+
+export async function deleteTasksAction(input: {
+  slug: string;
+  taskIds: string[];
+}): Promise<ActionResult<{ deleted: number }>> {
+  return runAction(async () => {
+    const taskIds = bulkTaskIdsSchema.parse(input.taskIds);
+    const ctx = await requireMembership(input.slug);
+    const result = await deleteTasks(ctx, taskIds);
+    revalidatePath(`/w/${input.slug}`, "layout");
+    return ok(result);
   });
 }
 

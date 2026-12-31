@@ -1,20 +1,29 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowDownUpIcon,
+  ArrowRightLeftIcon,
   LayoutGridIcon,
+  ListChecksIcon,
   ListIcon,
   PlusIcon,
+  Trash2Icon,
+  XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Board, groupTasks, type BoardColumns } from "@/components/board/board";
+import type { TaskSelection } from "@/components/board/task-card";
 import {
-  BoardTabs,
-  type BoardOption,
-  type BoardSelection,
-} from "@/components/tasks/board-tabs";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ConfirmAction } from "@/components/ui-ext/confirm-action";
+import type { BoardOption, BoardSelection } from "@/lib/boards";
 import { CreateTaskDialog } from "@/components/tasks/create-task-dialog";
 import { TaskFilters } from "@/components/tasks/task-filters";
 import { TaskList } from "@/components/tasks/task-list";
@@ -36,7 +45,11 @@ import {
   type TaskFilter,
   type TaskSort,
 } from "@/lib/task-filters";
-import { moveTaskAction } from "@/server/actions/tasks";
+import {
+  deleteTasksAction,
+  moveTaskAction,
+  moveTasksToBoardAction,
+} from "@/server/actions/tasks";
 import type { Status, TaskType } from "@/server/db/schema";
 import type { TaskCardData } from "@/server/services/tasks";
 import type { BoardMember } from "@/components/board/board";
@@ -63,7 +76,6 @@ function replaceQuery(
 
 export function ProjectView({
   slug,
-  projectId,
   statuses,
   tasks,
   boards,
@@ -78,7 +90,6 @@ export function ProjectView({
   initialSort,
 }: {
   slug: string;
-  projectId: string;
   statuses: Status[];
   tasks: TaskCardData[];
   boards: BoardOption[];
@@ -112,12 +123,17 @@ export function ProjectView({
     useState<BoardSelection>(initialBoard);
   const [sort, setSort] = useState<TaskSort>(initialSort);
   const [seenInitialBoard, setSeenInitialBoard] = useState(initialBoard);
+  // Picking tasks for a bulk move or delete.
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // A board picked in the sidebar while this project is open arrives as a new
   // `?board=`. Adjusting state during render, as with `?task=` below.
   if (seenInitialBoard !== initialBoard) {
     setSeenInitialBoard(initialBoard);
     setSelectedBoard(initialBoard);
+    setPicked(new Set());
   }
 
   // A board that was deleted (or a stale link) falls back to the first one.
@@ -315,6 +331,106 @@ export function ProjectView({
     });
   }
 
+  // Only tasks still on screen count: switching board or filtering drops the
+  // rest from the action.
+  const pickedTasks = useMemo(
+    () => visibleTasks.filter((task) => picked.has(task.id)),
+    [visibleTasks, picked],
+  );
+
+  const selection: TaskSelection | undefined = selecting
+    ? {
+        selected: picked,
+        toggle: (taskId) =>
+          setPicked((prev) => {
+            const next = new Set(prev);
+            if (next.has(taskId)) next.delete(taskId);
+            else next.add(taskId);
+            return next;
+          }),
+      }
+    : undefined;
+
+  function stopSelecting() {
+    setSelecting(false);
+    setPicked(new Set());
+  }
+
+  function selectAll(checked: boolean) {
+    setPicked(checked ? new Set(visibleTasks.map((t) => t.id)) : new Set());
+  }
+
+  // Esc leaves selection mode (unless a dialog or the task panel is open,
+  // which handle Esc themselves).
+  useEffect(() => {
+    if (!selecting) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector("[role=dialog], [role=alertdialog]")) return;
+      setSelecting(false);
+      setPicked(new Set());
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selecting]);
+
+  async function moveSelected(target: BoardOption) {
+    const ids = pickedTasks.map((task) => task.id);
+    if (ids.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    const result = await moveTasksToBoardAction({
+      slug,
+      taskIds: ids,
+      boardId: target.id,
+    });
+    setBulkBusy(false);
+    if (!result.ok) return void toast.error(result.error);
+    const moved = new Set(ids);
+    setColumns((prev) => {
+      const next: BoardColumns = {};
+      for (const [statusId, items] of Object.entries(prev)) {
+        next[statusId] = items.map((item) =>
+          moved.has(item.id) ? { ...item, boardId: target.id } : item,
+        );
+      }
+      return next;
+    });
+    stopSelecting();
+    toast.success(
+      `Moved ${result.data.moved} ${result.data.moved === 1 ? "task" : "tasks"} to ${target.name}`,
+      boardId !== "all"
+        ? {
+            action: {
+              label: "Show them",
+              onClick: () => changeBoard(target.id),
+            },
+          }
+        : undefined,
+    );
+  }
+
+  async function deleteSelected() {
+    const ids = pickedTasks.map((task) => task.id);
+    if (ids.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    const result = await deleteTasksAction({ slug, taskIds: ids });
+    setBulkBusy(false);
+    if (!result.ok) return void toast.error(result.error);
+    const gone = new Set(ids);
+    setColumns((prev) => {
+      const next: BoardColumns = {};
+      for (const [statusId, items] of Object.entries(prev)) {
+        next[statusId] = items.filter((item) => !gone.has(item.id));
+      }
+      return next;
+    });
+    if (selectedTaskId && gone.has(selectedTaskId)) closeTask();
+    stopSelecting();
+    toast.success(
+      `Deleted ${result.data.deleted} ${result.data.deleted === 1 ? "task" : "tasks"}`,
+    );
+  }
+
   function handleTaskDeleted(taskId: string) {
     setColumns((prev) => {
       const next: BoardColumns = {};
@@ -335,16 +451,7 @@ export function ProjectView({
   const createBoardId = boardId === "all" ? (boards[0]?.id ?? null) : boardId;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <BoardTabs
-        slug={slug}
-        projectId={projectId}
-        boards={boards}
-        selected={boardId}
-        counts={boardCounts}
-        onSelect={changeBoard}
-      />
-
+    <div className="relative flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-4 py-2">
         <Tabs value={currentView} onValueChange={changeView}>
           <TabsList>
@@ -391,7 +498,17 @@ export function ProjectView({
         </span>
         <Button
           size="sm"
+          variant={selecting ? "secondary" : "outline"}
           className="ml-auto"
+          aria-pressed={selecting}
+          onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+          disabled={visibleTasks.length === 0 && !selecting}
+        >
+          <ListChecksIcon />
+          {selecting ? "Done selecting" : "Select"}
+        </Button>
+        <Button
+          size="sm"
           onClick={() => setCreateFor(statuses[0]?.id ?? null)}
           disabled={statuses.length === 0}
         >
@@ -410,6 +527,7 @@ export function ProjectView({
             onOpenTask={setSelectedTaskId}
             onAddTask={setCreateFor}
             onRevert={revert}
+            selection={selection}
           />
         ) : (
           <TaskList
@@ -420,9 +538,90 @@ export function ProjectView({
             keepOrder={sort !== "manual"}
             onOpenTask={setSelectedTaskId}
             onUpdated={handleTaskUpdated}
+            selection={selection}
+            onSelectAll={selectAll}
           />
         )}
       </div>
+
+      {selecting ? (
+        <div
+          role="toolbar"
+          aria-label="Selected tasks"
+          className="absolute inset-x-0 bottom-4 z-20 flex justify-center px-4"
+        >
+          <div className="flex max-w-full flex-wrap items-center gap-1.5 rounded-xl bg-popover p-1.5 pl-3 text-sm shadow-lg ring-1 ring-foreground/10">
+            <span className="mr-1 font-medium tabular-nums">
+              {pickedTasks.length === 0
+                ? "Tap tasks to select them"
+                : `${pickedTasks.length} selected`}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                selectAll(pickedTasks.length < visibleTasks.length)
+              }
+            >
+              {pickedTasks.length < visibleTasks.length
+                ? `Select all ${visibleTasks.length}`
+                : "Clear"}
+            </Button>
+            {boards.length > 1 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={pickedTasks.length === 0 || bulkBusy}
+                  >
+                    <ArrowRightLeftIcon />
+                    Move to board
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="center" side="top">
+                  <DropdownMenuLabel>Move to</DropdownMenuLabel>
+                  {boards.map((target) => (
+                    <DropdownMenuItem
+                      key={target.id}
+                      // Already there: nothing to do.
+                      disabled={pickedTasks.every(
+                        (task) => task.boardId === target.id,
+                      )}
+                      onSelect={() => void moveSelected(target)}
+                    >
+                      {target.name}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+            <ConfirmAction
+              title={`Delete ${pickedTasks.length} ${pickedTasks.length === 1 ? "task" : "tasks"}?`}
+              description="They will be removed from the project for everyone. This cannot be undone."
+              confirmLabel={`Delete ${pickedTasks.length === 1 ? "task" : "tasks"}`}
+              onConfirm={() => void deleteSelected()}
+            >
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={pickedTasks.length === 0 || bulkBusy}
+              >
+                <Trash2Icon />
+                Delete
+              </Button>
+            </ConfirmAction>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Stop selecting"
+              onClick={stopSelecting}
+            >
+              <XIcon />
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       <TaskSheet
         slug={slug}

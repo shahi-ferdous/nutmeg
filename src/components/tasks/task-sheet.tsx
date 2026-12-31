@@ -59,7 +59,7 @@ import type { TaskDetail } from "@/server/services/tasks";
 import type { BoardMember } from "@/components/board/board";
 import { TaskComments } from "@/components/tasks/task-comments";
 import { TaskAttachments } from "@/components/tasks/task-attachments";
-import type { BoardOption } from "@/components/tasks/board-tabs";
+import type { BoardOption } from "@/lib/boards";
 
 const NONE = "__none__";
 

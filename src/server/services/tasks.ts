@@ -22,6 +22,7 @@ import { linkEmbeddedAttachments } from "./attachment-links";
 import { assertBoardInProject, defaultBoardId } from "./boards";
 import {
   attachment,
+  board,
   project,
   status,
   task,
@@ -730,6 +731,76 @@ export async function deleteTask(
       .set({ deletedAt: new Date() })
       .where(and(eq(task.id, taskId), eq(task.workspaceId, ctx.workspace.id))),
   );
+}
+
+/** The most tasks one bulk move or delete may touch. */
+export const MAX_BULK_TASKS = 500;
+
+/**
+ * Move several tasks to another board of their project. Their status and
+ * order stay as they are (ranks are shared by every board of a project).
+ * Tasks of other projects, or already deleted, are skipped.
+ */
+export async function moveTasksToBoard(
+  ctx: MembershipContext,
+  input: { taskIds: string[]; boardId: string },
+): Promise<{ moved: number }> {
+  if (input.taskIds.length === 0) return { moved: 0 };
+  if (input.taskIds.length > MAX_BULK_TASKS) {
+    throw new UserError(`Pick at most ${MAX_BULK_TASKS} tasks at a time.`);
+  }
+  return withTenant(tenantScope(ctx), async (tx) => {
+    const [target] = await tx
+      .select({ id: board.id, projectId: board.projectId })
+      .from(board)
+      .where(
+        and(
+          eq(board.id, input.boardId),
+          eq(board.workspaceId, ctx.workspace.id),
+        ),
+      )
+      .limit(1);
+    if (!target) throw new UserError("That board no longer exists.");
+
+    const moved = await tx
+      .update(task)
+      .set({ boardId: target.id, updatedAt: new Date() })
+      .where(
+        and(
+          eq(task.workspaceId, ctx.workspace.id),
+          eq(task.projectId, target.projectId),
+          inArray(task.id, input.taskIds),
+          isNull(task.deletedAt),
+        ),
+      )
+      .returning({ id: task.id });
+    return { moved: moved.length };
+  });
+}
+
+/** Delete several tasks at once: the same soft delete as `deleteTask`. */
+export async function deleteTasks(
+  ctx: MembershipContext,
+  taskIds: string[],
+): Promise<{ deleted: number }> {
+  if (taskIds.length === 0) return { deleted: 0 };
+  if (taskIds.length > MAX_BULK_TASKS) {
+    throw new UserError(`Pick at most ${MAX_BULK_TASKS} tasks at a time.`);
+  }
+  return withTenant(tenantScope(ctx), async (tx) => {
+    const deleted = await tx
+      .update(task)
+      .set({ deletedAt: new Date() })
+      .where(
+        and(
+          eq(task.workspaceId, ctx.workspace.id),
+          inArray(task.id, taskIds),
+          isNull(task.deletedAt),
+        ),
+      )
+      .returning({ id: task.id });
+    return { deleted: deleted.length };
+  });
 }
 
 /* ── task detail ──────────────────────────────────────────────────────────── */

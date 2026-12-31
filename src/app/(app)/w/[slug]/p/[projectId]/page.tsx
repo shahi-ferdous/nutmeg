@@ -8,7 +8,7 @@ import { getProject, listStatuses } from "@/server/services/projects";
 import { listMembers } from "@/server/services/members";
 import { listTaskTypes } from "@/server/services/task-types";
 import { listTasks } from "@/server/services/tasks";
-import { canManageBoard, listBoards } from "@/server/services/boards";
+import { listBoards } from "@/server/services/boards";
 import { parseFilter, parseSort } from "@/lib/task-filters";
 
 export async function generateMetadata(
@@ -56,7 +56,18 @@ export default async function ProjectPage(
   return (
     <div className="flex h-svh flex-col">
       <WorkspaceHeader
-        title={project.name}
+        // Boards are picked in the sidebar; the header says which one is open.
+        title={
+          <>
+            {project.name}
+            <span className="font-normal text-muted-foreground">
+              {" / "}
+              {boardParam === "all"
+                ? "All boards"
+                : (boards.find((item) => item.id === boardParam)?.name ?? "")}
+            </span>
+          </>
+        }
         subtitle={project.description ?? undefined}
       />
       <div className="min-h-0 flex-1">
@@ -75,13 +86,11 @@ export default async function ProjectPage(
             // A fresh board (and filter) for each project.
             key={projectId}
             slug={slug}
-            projectId={projectId}
             statuses={statuses}
             boards={boards.map((item) => ({
               id: item.id,
               name: item.name,
               taskCount: item.taskCount,
-              canManage: canManageBoard(ctx, item.createdBy),
             }))}
             tasks={tasks}
             members={members.map((member) => ({

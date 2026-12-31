@@ -44,7 +44,7 @@ export default async function WorkspaceLayout(props: LayoutProps<"/w/[slug]">) {
             name: p.name,
             boards: boards
               .filter((b) => b.projectId === p.id)
-              .map((b) => ({ id: b.id, name: b.name })),
+              .map((b) => ({ id: b.id, name: b.name, createdBy: b.createdBy })),
           }))}
           isAdmin={ctx.member.role === "admin"}
           canCreateWorkspace={canCreateWorkspaceFrom(workspaces)}

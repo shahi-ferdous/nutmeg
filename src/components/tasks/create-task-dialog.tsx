@@ -39,7 +39,7 @@ import { createTaskAction } from "@/server/actions/tasks";
 import type { Status, TaskType } from "@/server/db/schema";
 import type { TaskCardData } from "@/server/services/tasks";
 import type { BoardMember } from "@/components/board/board";
-import type { BoardOption } from "@/components/tasks/board-tabs";
+import type { BoardOption } from "@/lib/boards";
 
 const NONE = "__none__";
 

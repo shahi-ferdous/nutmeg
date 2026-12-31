@@ -7,6 +7,7 @@ import { boardNameSchema } from "@/lib/validators";
 import { requireMembership } from "@/server/auth-guard";
 import type { Board } from "@/server/db/schema";
 import {
+  countBoardTasks,
   createBoard,
   deleteBoard,
   renameBoard,
@@ -49,14 +50,36 @@ export async function renameBoardAction(input: {
 export async function deleteBoardAction(input: {
   slug: string;
   boardId: string;
-  moveToBoardId: string;
-}): Promise<ActionResult<{ movedTasks: number }>> {
+  /** Where the board's tasks go; leave out when `deleteTasks` is set. */
+  moveToBoardId?: string | null;
+  /** Delete the board's tasks along with it. */
+  deleteTasks?: boolean;
+}): Promise<ActionResult<{ movedTasks: number; deletedTasks: number }>> {
   return runAction(async () => {
     const boardId = z.uuid().parse(input.boardId);
-    const moveToBoardId = z.uuid().parse(input.moveToBoardId);
+    const deleteTasks = z.boolean().optional().parse(input.deleteTasks);
+    const moveToBoardId = deleteTasks
+      ? null
+      : z.uuid().parse(input.moveToBoardId);
     const ctx = await requireMembership(input.slug);
-    const result = await deleteBoard(ctx, { boardId, moveToBoardId });
+    const result = await deleteBoard(ctx, {
+      boardId,
+      moveToBoardId,
+      deleteTasks,
+    });
     revalidatePath(`/w/${input.slug}`, "layout");
     return ok(result);
+  });
+}
+
+/** How many tasks a board holds, for the delete confirmation. */
+export async function boardTaskCountAction(input: {
+  slug: string;
+  boardId: string;
+}): Promise<ActionResult<number>> {
+  return runAction(async () => {
+    const boardId = z.uuid().parse(input.boardId);
+    const ctx = await requireMembership(input.slug);
+    return ok(await countBoardTasks(ctx, boardId));
   });
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Boards live in the sidebar.** The row of board tabs above the board is gone, so the task area is just the board. Each project in the sidebar lists its boards, then *All boards* (when there are several) and *New board*. The ⋯ next to a board renames or deletes it. The page header shows the open board, e.g. *Android App / Login module*. On phones, tapping a link in the sidebar now closes it.
+- **Delete a board with its tasks.** Deleting a board asks what happens to its tasks: move them to another board of the project, or delete them too. A project's last board can't be deleted (rename it instead).
+- **Select tasks to move or delete them in bulk.** *Select* (on the board and in the list) lets you tick tasks, or *Select all*; a bar at the bottom then moves them to another board or deletes them, after a confirmation. Esc or ✕ leaves selection.
+
 ## 1.4.0
 
 - **Filter the board and list by type and assignee.** Pick one or more types (Bug, Feature, Task, Chore, or *No type*) and one or more people (or *Unassigned*); the board shows only matching tasks with an "N of M" count. Filters are kept in the address, so a reload or a shared link shows the same view. Dragging still works while filtered.

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, isNull, max } from "drizzle-orm";
+import { and, asc, count, eq, isNull, max, ne } from "drizzle-orm";
 import type { MembershipContext } from "@/server/auth-guard";
 import type { Transaction } from "@/server/db";
 import { tenantScope, withTenant } from "@/server/db/tenant";
@@ -46,7 +46,12 @@ export async function listBoards(
   });
 }
 
-export type WorkspaceBoard = { id: string; projectId: string; name: string };
+export type WorkspaceBoard = {
+  id: string;
+  projectId: string;
+  name: string;
+  createdBy: string;
+};
 
 /**
  * Every board in the workspace, grouped by project in display order: for the
@@ -57,7 +62,12 @@ export async function listWorkspaceBoards(
 ): Promise<WorkspaceBoard[]> {
   return withTenant(tenantScope(ctx), (tx) =>
     tx
-      .select({ id: board.id, projectId: board.projectId, name: board.name })
+      .select({
+        id: board.id,
+        projectId: board.projectId,
+        name: board.name,
+        createdBy: board.createdBy,
+      })
       .from(board)
       .where(eq(board.workspaceId, ctx.workspace.id))
       .orderBy(
@@ -208,39 +218,120 @@ export async function renameBoard(
   });
 }
 
+/** How many live tasks a board holds (for the delete confirmation). */
+export async function countBoardTasks(
+  ctx: MembershipContext,
+  boardId: string,
+): Promise<number> {
+  const [row] = await withTenant(tenantScope(ctx), (tx) =>
+    tx
+      .select({ total: count() })
+      .from(task)
+      .where(
+        and(
+          eq(task.workspaceId, ctx.workspace.id),
+          eq(task.boardId, boardId),
+          isNull(task.deletedAt),
+        ),
+      ),
+  );
+  return Number(row?.total ?? 0);
+}
+
+export type DeleteBoardInput = {
+  boardId: string;
+  /** Move the board's tasks here (another board of the same project)… */
+  moveToBoardId?: string | null;
+  /** …or delete them along with the board. */
+  deleteTasks?: boolean;
+};
+
 /**
- * Delete a board. Its tasks are moved to `moveToBoardId` (another board of the
- * same project), never deleted. The last board of a project can't go.
+ * Delete a board, either moving its tasks to another board of the project or
+ * deleting them too (the same soft delete as deleting a task by hand). The
+ * last board of a project can't go: a project always has somewhere to put
+ * tasks.
  */
 export async function deleteBoard(
   ctx: MembershipContext,
-  input: { boardId: string; moveToBoardId: string },
-): Promise<{ movedTasks: number }> {
-  if (input.boardId === input.moveToBoardId) {
-    throw new UserError("Choose a different board to move the tasks to.");
-  }
+  input: DeleteBoardInput,
+): Promise<{ movedTasks: number; deletedTasks: number }> {
   return withTenant(tenantScope(ctx), async (tx) => {
     const target = await boardToManage(tx, ctx, input.boardId);
 
-    await assertBoardInProject(
-      tx,
-      ctx.workspace.id,
-      target.projectId,
-      input.moveToBoardId,
-    );
+    let destination: string;
+    if (input.deleteTasks) {
+      const [other] = await tx
+        .select({ id: board.id })
+        .from(board)
+        .where(
+          and(
+            eq(board.workspaceId, ctx.workspace.id),
+            eq(board.projectId, target.projectId),
+            ne(board.id, target.id),
+          ),
+        )
+        .orderBy(asc(board.sortOrder), asc(board.createdAt))
+        .limit(1);
+      if (!other) {
+        throw new UserError(
+          "A project needs at least one board. Rename this one instead.",
+        );
+      }
+      destination = other.id;
+    } else {
+      if (!input.moveToBoardId) {
+        throw new UserError("Choose a board to move the tasks to.");
+      }
+      if (input.moveToBoardId === target.id) {
+        throw new UserError("Choose a different board to move the tasks to.");
+      }
+      await assertBoardInProject(
+        tx,
+        ctx.workspace.id,
+        target.projectId,
+        input.moveToBoardId,
+      );
+      destination = input.moveToBoardId;
+    }
 
-    const moved = await tx
+    const now = new Date();
+    const liveOnBoard = and(
+      eq(task.workspaceId, ctx.workspace.id),
+      eq(task.boardId, target.id),
+      isNull(task.deletedAt),
+    );
+    let movedTasks = 0;
+    let deletedTasks = 0;
+    if (input.deleteTasks) {
+      const deleted = await tx
+        .update(task)
+        .set({ deletedAt: now })
+        .where(liveOnBoard)
+        .returning({ id: task.id });
+      deletedTasks = deleted.length;
+    } else {
+      const moved = await tx
+        .update(task)
+        .set({ boardId: destination, updatedAt: now })
+        .where(liveOnBoard)
+        .returning({ id: task.id });
+      movedTasks = moved.length;
+    }
+
+    // Tasks deleted earlier still point at the board; park them on the
+    // destination so the board itself can be removed.
+    await tx
       .update(task)
-      .set({ boardId: input.moveToBoardId, updatedAt: new Date() })
+      .set({ boardId: destination })
       .where(
         and(
           eq(task.workspaceId, ctx.workspace.id),
           eq(task.boardId, target.id),
         ),
-      )
-      .returning({ id: task.id });
+      );
 
     await tx.delete(board).where(eq(board.id, target.id));
-    return { movedTasks: moved.length };
+    return { movedTasks, deletedTasks };
   });
 }

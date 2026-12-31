@@ -16,7 +16,7 @@ import {
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useCallback, useId, useState } from "react";
 import { BoardColumn } from "@/components/board/board-column";
-import { TaskCard } from "@/components/board/task-card";
+import { TaskCard, type TaskSelection } from "@/components/board/task-card";
 import type { Status } from "@/server/db/schema";
 import type { TaskCardData } from "@/server/services/tasks";
 
@@ -51,6 +51,7 @@ export function Board({
   onOpenTask,
   onAddTask,
   onRevert,
+  selection,
 }: {
   statuses: Status[];
   columns: BoardColumns;
@@ -64,6 +65,8 @@ export function Board({
   onOpenTask: (taskId: string) => void;
   onAddTask: (statusId: string) => void;
   onRevert: () => void;
+  /** Set while picking tasks for a bulk action. */
+  selection?: TaskSelection;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   // dnd-kit numbers its accessibility ids with a global counter, which differs
@@ -187,6 +190,7 @@ export function Board({
             onOpenTask={onOpenTask}
             onAddTask={onAddTask}
             canManage
+            selection={selection}
           />
         ))}
       </div>

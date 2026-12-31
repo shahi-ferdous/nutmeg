@@ -8,6 +8,7 @@ import {
 import {
   createBoard,
   deleteBoard,
+  countBoardTasks,
   listBoards,
   listWorkspaceBoards,
   renameBoard,
@@ -15,7 +16,10 @@ import {
 import {
   createTask,
   createTasks,
+  deleteTask,
+  deleteTasks,
   listTasks,
+  moveTasksToBoard,
   updateTask,
 } from "@/server/services/tasks";
 import { addMember, createUser, seedWorkspace } from "@/test/factories";
@@ -219,6 +223,130 @@ describe("project boards", () => {
       includeCompleted: true,
     });
     expect(cards.find((c) => c.id === made.id)?.boardId).toBe(general.id);
+  });
+
+  it("deletes a board together with its tasks when asked", async () => {
+    const { ctx, project, statuses } = await setup();
+    const [general] = await listBoards(ctx, project.id);
+    const temp = await createBoard(ctx, {
+      projectId: project.id,
+      name: "Scrap",
+    });
+    const onTemp = await createTasks(ctx, {
+      projectId: project.id,
+      statusId: statuses[0].id,
+      boardId: temp.id,
+      items: [{ title: "Gone 1" }, { title: "Gone 2" }, { title: "Gone 3" }],
+    });
+    // One was deleted earlier: it doesn't count, and doesn't block the delete.
+    await deleteTask(ctx, onTemp[2].id);
+    const keep = await createTask(ctx, {
+      projectId: project.id,
+      statusId: statuses[0].id,
+      boardId: general.id,
+      title: "Stays",
+    });
+    expect(await countBoardTasks(ctx, temp.id)).toBe(2);
+
+    const result = await deleteBoard(ctx, {
+      boardId: temp.id,
+      deleteTasks: true,
+    });
+    expect(result).toEqual({ movedTasks: 0, deletedTasks: 2 });
+
+    expect((await listBoards(ctx, project.id)).map((b) => b.name)).toEqual([
+      "General",
+    ]);
+    const cards = await listTasks(ctx, {
+      projectId: project.id,
+      includeCompleted: true,
+    });
+    const ids = cards.map((c) => c.id);
+    expect(ids).toContain(keep.id);
+    expect(onTemp.some((t) => ids.includes(t.id))).toBe(false);
+  });
+
+  it("never deletes a project's last board, and needs a destination to move to", async () => {
+    const { ctx, project } = await setup();
+    const [general] = await listBoards(ctx, project.id);
+    await expect(
+      deleteBoard(ctx, { boardId: general.id, deleteTasks: true }),
+    ).rejects.toBeInstanceOf(UserError);
+    await expect(
+      deleteBoard(ctx, { boardId: general.id }),
+    ).rejects.toBeInstanceOf(UserError);
+    expect(await listBoards(ctx, project.id)).toHaveLength(1);
+  });
+
+  it("moves and deletes tasks in bulk, within the project and workspace only", async () => {
+    const { ctx, project, statuses } = await setup();
+    const [general] = await listBoards(ctx, project.id);
+    const login = await createBoard(ctx, {
+      projectId: project.id,
+      name: "Login",
+    });
+    const batch = await createTasks(ctx, {
+      projectId: project.id,
+      statusId: statuses[1]?.id ?? statuses[0].id,
+      items: [{ title: "A" }, { title: "B" }, { title: "C" }],
+    });
+
+    const other = await createProject(ctx, { name: "Website" });
+    const [otherStatus] = await listStatuses(ctx, other.id);
+    const elsewhere = await createTask(ctx, {
+      projectId: other.id,
+      statusId: otherStatus.id,
+      title: "Other project",
+    });
+
+    const moved = await moveTasksToBoard(ctx, {
+      taskIds: [batch[0].id, batch[1].id, elsewhere.id],
+      boardId: login.id,
+    });
+    // The task of another project is left alone.
+    expect(moved.moved).toBe(2);
+    const cards = await listTasks(ctx, {
+      projectId: project.id,
+      includeCompleted: true,
+    });
+    const boardOf = (id: string) => cards.find((c) => c.id === id)?.boardId;
+    expect(boardOf(batch[0].id)).toBe(login.id);
+    expect(boardOf(batch[1].id)).toBe(login.id);
+    expect(boardOf(batch[2].id)).toBe(general.id);
+    // Status and order are untouched.
+    expect(cards.find((c) => c.id === batch[0].id)?.statusId).toBe(
+      batch[0].statusId,
+    );
+
+    // Another workspace can neither move nor delete these tasks.
+    const intruder = await setup();
+    const [theirBoard] = await listBoards(intruder.ctx, intruder.project.id);
+    await expect(
+      moveTasksToBoard(intruder.ctx, {
+        taskIds: [batch[2].id],
+        boardId: login.id,
+      }),
+    ).rejects.toBeInstanceOf(UserError);
+    expect(
+      (
+        await moveTasksToBoard(intruder.ctx, {
+          taskIds: [batch[2].id],
+          boardId: theirBoard.id,
+        })
+      ).moved,
+    ).toBe(0);
+    expect((await deleteTasks(intruder.ctx, [batch[2].id])).deleted).toBe(0);
+
+    const deleted = await deleteTasks(ctx, [batch[0].id, batch[2].id]);
+    expect(deleted.deleted).toBe(2);
+    const left = (
+      await listTasks(ctx, { projectId: project.id, includeCompleted: true })
+    ).map((c) => c.id);
+    expect(left).toContain(batch[1].id);
+    expect(left).not.toContain(batch[0].id);
+    expect(left).not.toContain(batch[2].id);
+    // Deleting again is a no-op.
+    expect((await deleteTasks(ctx, [batch[0].id])).deleted).toBe(0);
   });
 
   it("keeps boards private to their workspace", async () => {

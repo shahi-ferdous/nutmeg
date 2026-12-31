@@ -10,10 +10,25 @@ import {
   FolderIcon,
   FileSpreadsheetIcon,
   HeartIcon,
+  LayersIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
   PlusIcon,
   SettingsIcon,
+  Trash2Icon,
   ZapIcon,
 } from "lucide-react";
+import {
+  BoardDialog,
+  type BoardEditing,
+  type SidebarBoard,
+} from "@/components/boards/board-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { UserMenu } from "@/components/app/user-menu";
 import { WorkspaceSwitcher } from "@/components/app/workspace-switcher";
@@ -32,49 +47,129 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
 const SUPPORT_URL = "https://ferdoused.gumroad.com/coffee";
 
 type WorkspaceOption = { id: string; name: string; slug: string };
-type BoardLink = { id: string; name: string };
-type ProjectOption = { id: string; name: string; boards: BoardLink[] };
+type ProjectOption = { id: string; name: string; boards: SidebarBoard[] };
 
 /**
- * A project's boards, under its row. Only drawn when there is more than one:
- * a lone board is the project itself. Reads `?board=` to mark the open one;
- * the project page shows its first board when the parameter is absent.
+ * A project's boards, under its row, with *All boards* (when there are
+ * several) and *New board*. Reads `?board=` to mark the open one; the project
+ * page shows its first board when the parameter is absent.
  */
 function ProjectBoards({
   href,
-  boards,
+  project,
   onProject,
   current,
+  canManage,
+  onEdit,
 }: {
   href: string;
-  boards: BoardLink[];
+  project: ProjectOption;
   onProject: boolean;
   current: string | null;
+  canManage: (board: SidebarBoard) => boolean;
+  onEdit: (editing: BoardEditing) => void;
 }) {
+  const boards = project.boards;
+  const known = current === "all" || boards.some((b) => b.id === current);
   return (
     <SidebarMenuSub>
       {boards.map((board, index) => {
         const active =
-          onProject &&
-          (current === board.id ||
-            (index === 0 &&
-              (current === null || !boards.some((b) => b.id === current))));
+          onProject && (current === board.id || (index === 0 && !known));
         return (
           <SidebarMenuSubItem key={board.id}>
-            <SidebarMenuSubButton asChild size="sm" isActive={active}>
+            <SidebarMenuSubButton
+              asChild
+              size="sm"
+              isActive={active}
+              className={canManage(board) ? "pr-7" : undefined}
+            >
               <Link href={`${href}?board=${board.id}`}>
                 <span>{board.name}</span>
               </Link>
             </SidebarMenuSubButton>
+            {canManage(board) ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Board options for ${board.name}`}
+                    className="absolute top-1/2 right-0.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-sidebar-foreground/70 outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:opacity-100 md:opacity-0 md:group-hover/menu-sub-item:opacity-100"
+                  >
+                    <MoreHorizontalIcon className="size-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="right" align="start">
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      onEdit({ mode: "rename", projectId: project.id, board })
+                    }
+                  >
+                    <PencilIcon />
+                    Rename
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={boards.length < 2}
+                    onSelect={() =>
+                      onEdit({
+                        mode: "delete",
+                        projectId: project.id,
+                        board,
+                        others: boards.filter((b) => b.id !== board.id),
+                      })
+                    }
+                  >
+                    <Trash2Icon />
+                    {boards.length < 2
+                      ? "Delete (it's the only board)"
+                      : "Delete"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
           </SidebarMenuSubItem>
         );
       })}
+      {boards.length > 1 ? (
+        <SidebarMenuSubItem>
+          <SidebarMenuSubButton
+            asChild
+            size="sm"
+            isActive={onProject && current === "all"}
+          >
+            <Link href={`${href}?board=all`}>
+              <LayersIcon />
+              <span>All boards</span>
+            </Link>
+          </SidebarMenuSubButton>
+        </SidebarMenuSubItem>
+      ) : null}
+      <SidebarMenuSubItem>
+        <SidebarMenuSubButton asChild size="sm">
+          <button
+            type="button"
+            className="w-full text-sidebar-foreground/70 [&>svg]:text-sidebar-foreground/70"
+            onClick={() =>
+              onEdit({
+                mode: "create",
+                projectId: project.id,
+                projectName: project.name,
+              })
+            }
+          >
+            <PlusIcon />
+            <span>New board</span>
+          </button>
+        </SidebarMenuSubButton>
+      </SidebarMenuSubItem>
     </SidebarMenuSub>
   );
 }
@@ -102,6 +197,7 @@ export function AppSidebar({
   user: { id: string; name: string; email: string; image: string | null };
 }) {
   const pathname = usePathname();
+  const { isMobile, setOpenMobile } = useSidebar();
   const collapsedKey = `nutmeg:sidebar:collapsed:${workspace.slug}`;
   // Projects whose board list is folded away; remembered per workspace.
   const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -116,6 +212,18 @@ export function AppSidebar({
       }
     });
   }, [collapsedKey]);
+
+  // Any member can add a board; an admin or the board's creator can rename
+  // or delete it (the server checks this too).
+  const canManage = (board: SidebarBoard) =>
+    isAdmin || board.createdBy === user.id;
+  const [boardDialog, setBoardDialog] = useState<{
+    key: number;
+    editing: BoardEditing;
+  } | null>(null);
+  function openBoardDialog(editing: BoardEditing) {
+    setBoardDialog((prev) => ({ key: (prev?.key ?? 0) + 1, editing }));
+  }
 
   function toggleProject(projectId: string) {
     setCollapsed((prev) => {
@@ -138,7 +246,15 @@ export function AppSidebar({
           />
         </SidebarHeader>
 
-        <SidebarContent>
+        <SidebarContent
+          // On phones the sidebar slides over the page: close it once a link
+          // (a view, project or board) is tapped.
+          onClick={(event) => {
+            if (isMobile && (event.target as Element).closest("a[href]")) {
+              setOpenMobile(false);
+            }
+          }}
+        >
           <SidebarGroup>
             <SidebarGroupLabel>Views</SidebarGroupLabel>
             <SidebarMenu>
@@ -202,8 +318,13 @@ export function AppSidebar({
                 const href = `/w/${workspace.slug}/p/${project.id}`;
                 const onProject =
                   pathname === href || pathname.startsWith(`${href}/`);
-                const hasBoards = project.boards.length > 1;
-                const open = hasBoards && !collapsed.includes(project.id);
+                const open = !collapsed.includes(project.id);
+                const boardsProps = {
+                  href,
+                  project,
+                  canManage,
+                  onEdit: openBoardDialog,
+                };
                 return (
                   <SidebarMenuItem key={project.id}>
                     <SidebarMenuButton
@@ -218,43 +339,37 @@ export function AppSidebar({
                         <span>{project.name}</span>
                       </Link>
                     </SidebarMenuButton>
-                    {hasBoards ? (
-                      <>
-                        <SidebarMenuAction
-                          aria-label={
-                            open
-                              ? `Hide ${project.name} boards`
-                              : `Show ${project.name} boards`
-                          }
-                          aria-expanded={open}
-                          onClick={() => toggleProject(project.id)}
-                        >
-                          <ChevronRightIcon
-                            className={cn(
-                              "transition-transform",
-                              open && "rotate-90",
-                            )}
+                    <SidebarMenuAction
+                      aria-label={
+                        open
+                          ? `Hide ${project.name} boards`
+                          : `Show ${project.name} boards`
+                      }
+                      aria-expanded={open}
+                      onClick={() => toggleProject(project.id)}
+                    >
+                      <ChevronRightIcon
+                        className={cn(
+                          "transition-transform",
+                          open && "rotate-90",
+                        )}
+                      />
+                    </SidebarMenuAction>
+                    {open ? (
+                      <Suspense
+                        fallback={
+                          <ProjectBoards
+                            {...boardsProps}
+                            onProject={false}
+                            current={null}
                           />
-                        </SidebarMenuAction>
-                        {open ? (
-                          <Suspense
-                            fallback={
-                              <ProjectBoards
-                                href={href}
-                                boards={project.boards}
-                                onProject={false}
-                                current={null}
-                              />
-                            }
-                          >
-                            <ProjectBoardsWithParams
-                              href={href}
-                              boards={project.boards}
-                              onProject={onProject}
-                            />
-                          </Suspense>
-                        ) : null}
-                      </>
+                        }
+                      >
+                        <ProjectBoardsWithParams
+                          {...boardsProps}
+                          onProject={onProject}
+                        />
+                      </Suspense>
                     ) : null}
                   </SidebarMenuItem>
                 );
@@ -320,6 +435,14 @@ export function AppSidebar({
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
+      {boardDialog ? (
+        <BoardDialog
+          key={boardDialog.key}
+          slug={workspace.slug}
+          editing={boardDialog.editing}
+          onClose={() => setBoardDialog(null)}
+        />
+      ) : null}
     </>
   );
 }
