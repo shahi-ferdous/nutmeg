@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
 - **Boards live in the sidebar.** The row of board tabs above the board is gone, so the task area is just the board. Each project in the sidebar lists its boards, then *All boards* (when there are several) and *New board*. The ⋯ next to a board renames or deletes it. The page header shows the open board, e.g. *Android App / Login module*. On phones, tapping a link in the sidebar now closes it.
 - **Delete a board with its tasks.** Deleting a board asks what happens to its tasks: move them to another board of the project, or delete them too. A project's last board can't be deleted (rename it instead).
